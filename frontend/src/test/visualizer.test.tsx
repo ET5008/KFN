@@ -56,4 +56,28 @@ describe("Visualizer page", () => {
     expect(heatColor(3, 3)).toBe("#0e3d7e");
     expect(heatColor(1, 3)).not.toBe(heatColor(3, 3));
   });
+
+  it("renders an empty graph state", async () => {
+    stubApi({
+      "/graph/": { nodes: [], edges: [], latest_round_groups: [], latest_round_id: null },
+    });
+    renderVisualizer();
+    expect(await screen.findByText("No people yet. Add people on the Roster page.")).toBeInTheDocument();
+  });
+
+  it("renders no-round and API error states", async () => {
+    stubApi({
+      "/graph/": { nodes: graph.nodes, edges: [], latest_round_groups: [], latest_round_id: null },
+    });
+    renderVisualizer();
+    expect(
+      await screen.findByText("No confirmed rounds yet. Confirm a round to build interaction history."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders an API error", async () => {
+    stubApi({});
+    renderVisualizer();
+    expect(await screen.findByRole("alert")).toHaveTextContent("not found");
+  });
 });

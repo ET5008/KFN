@@ -99,6 +99,12 @@ summary { cursor: pointer; color: var(--muted); }
 
 .pairs { padding-left: 1.25rem; }
 .pairs li { margin: 0.35rem 0; }
+.pitch { margin: -0.25rem 0 1rem; color: var(--muted); }
+.size-summary { margin: 0.75rem 0 0.4rem; color: var(--muted); font-size: 0.85rem; }
+.group-cards { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.group-card { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+.group-card-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.group-card p { margin: 0.35rem 0 0; }
 .badge {
   margin-left: 0.5rem;
   font-size: 0.75rem;
