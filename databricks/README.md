@@ -13,6 +13,7 @@ Live App: https://kfn-7474660439731669.aws.databricksapps.com (needs a Databrick
 | `app.yaml` | App command and environment (Lakebase host, App service principal, endpoint) |
 | `start.sh` | Runs migrations, then gunicorn on `$DATABRICKS_APP_PORT` with access logs on stdout |
 | `build_app.sh` | Builds the frontend and assembles `build/app/` for upload |
+| `deploy.sh` | Runs `build_app.sh`, uploads, deploys, and checks `/api/health/` |
 | `SETUP-GUIDE.md` | First-time setup steps for a person in the Databricks web UI |
 | `../backend/lakebase/base.py` | Django DB backend that puts a fresh OAuth token in the password |
 | `../backend/config/spa.py` | Django serves `frontend/dist`, so the App has one origin |
@@ -27,20 +28,18 @@ Live App: https://kfn-7474660439731669.aws.databricksapps.com (needs a Databrick
 | Lakebase host | `ep-jolly-hall-d803brf3.database.us-east-2.cloud.databricks.com` |
 | Upload folder | `/Workspace/Users/tran.ethan.000@gmail.com/kfn` |
 
-## Redeploy (the commands that worked)
+## Redeploy
 
-From the repo root in Git Bash. `MSYS_NO_PATHCONV=1` stops Git Bash rewriting `/Workspace/...` into a
-Windows path. Use `workspace import-dir`, not `databricks sync`: `sync` skips `build/` because it is
-in `.gitignore`, uploads nothing, and the deploy then fails with "no files found".
+From the repo root in Git Bash, logged in with `databricks auth login --profile kfn`:
 
 ```bash
-export MSYS_NO_PATHCONV=1
-sh databricks/build_app.sh
-databricks workspace import-dir build/app /Workspace/Users/tran.ethan.000@gmail.com/kfn --overwrite --profile kfn
-databricks apps deploy kfn --source-code-path /Workspace/Users/tran.ethan.000@gmail.com/kfn --profile kfn
+sh databricks/deploy.sh                    # build, upload, deploy, then wait for /api/health/ to answer
 databricks apps logs kfn --profile kfn     # migrations + gunicorn "Listening at: http://0.0.0.0:8000"
-# then check https://kfn-7474660439731669.aws.databricksapps.com/api/health/ -> {"status": "ok", "database": "ok"}
 ```
+
+The script uploads to `/Workspace/Users/<you>/kfn`; override with `KFN_WORKSPACE_DIR`, `KFN_APP` or
+`KFN_PROFILE`. It uses `workspace import-dir`, not `databricks sync`: `sync` skips `build/` because it
+is in `.gitignore`, uploads nothing, and the deploy then fails with "no files found".
 
 Call the API from a terminal (App URLs need a Databricks OAuth token):
 
