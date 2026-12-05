@@ -5,6 +5,8 @@
 - `npx tsc`: passed.
 - `npx vitest run`: Test Files 3 passed; Tests 17 passed.
 - `npm run build`: passed; Vite produced `frontend/dist`.
+- Mock preview now groups only selected people using the chosen `k`; mock confirmation records those groups in in-memory history.
+- `npx vitest run`: Test Files 3 passed; Tests 18 passed.
 - Interaction graph now has more space, uses the site's body font for labels, and draws a red string path connecting all people beneath meeting edges.
 - Increased graph repulsion and ideal edge length again, and reduced string/meeting line widths and shadows for more name separation and lighter lines.
 - Removed the all-people path; only confirmed meeting edges remain. The graph opens in a spaced circle layout.
