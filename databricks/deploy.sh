@@ -24,7 +24,8 @@ sh "$ROOT/databricks/build_app.sh"
 
 echo "==> Uploading to $KFN_WORKSPACE_DIR"
 # Not `databricks sync`: it skips build/ because build/ is in .gitignore.
-databricks workspace import-dir "$ROOT/build/app" "$KFN_WORKSPACE_DIR" --overwrite --profile "$PROFILE" >/dev/null
+# Relative local path: with MSYS_NO_PATHCONV set, an absolute /c/... path would reach databricks.exe unconverted.
+(cd "$ROOT" && databricks workspace import-dir build/app "$KFN_WORKSPACE_DIR" --overwrite --profile "$PROFILE" >/dev/null)
 
 echo "==> Deploying App $APP"
 databricks apps deploy "$APP" --source-code-path "$KFN_WORKSPACE_DIR" --profile "$PROFILE" -o json | json_field state
