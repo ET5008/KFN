@@ -1,0 +1,46 @@
+{
+  "k": 3,
+  "groups": [
+    {
+      "members": [
+        {
+          "id": 1,
+          "name": "Ana"
+        },
+        {
+          "id": 4,
+          "name": "Dev"
+        },
+        {
+          "id": 7,
+          "name": "Gus"
+        }
+      ],
+      "cost": 0,
+      "max_w": 0
+    },
+    {
+      "members": [
+        {
+          "id": 2,
+          "name": "Ben"
+        },
+        {
+          "id": 3,
+          "name": "Cai"
+        },
+        {
+          "id": 5,
+          "name": "Eli"
+        },
+        {
+          "id": 6,
+          "name": "Fay"
+        }
+      ],
+      "cost": 1,
+      "max_w": 1
+    }
+  ],
+  "total_cost": 1
+}

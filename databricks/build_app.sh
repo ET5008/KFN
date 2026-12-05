@@ -1,0 +1,20 @@
+#!/bin/sh
+# Builds the folder that gets uploaded as the Databricks App. Owner: lane B.
+# Run from the repo root:  sh databricks/build_app.sh
+# Result: build/app/ with app.yaml, start.sh, requirements.txt, backend/, contracts/, frontend/dist/
+set -e
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="$ROOT/build/app"
+
+(cd "$ROOT/frontend" && npm run build)
+
+rm -rf "$OUT"
+mkdir -p "$OUT/frontend"
+cp "$ROOT/databricks/app.yaml" "$ROOT/databricks/start.sh" "$OUT/"
+cp "$ROOT/backend/requirements.txt" "$OUT/requirements.txt"
+cp -r "$ROOT/backend" "$OUT/backend"
+cp -r "$ROOT/contracts" "$OUT/contracts"
+cp -r "$ROOT/frontend/dist" "$OUT/frontend/dist"
+rm -rf "$OUT/backend/db.sqlite3" "$OUT/backend/.pytest_cache"
+find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
+echo "Built $OUT"

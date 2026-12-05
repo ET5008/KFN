@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+backend/db.sqlite3
+backend/staticfiles/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+coverage/
+
+# Env / OS / editor
+.env
+.env.*
+.DS_Store
+.vscode/
+.idea/
+
+# Databricks bundle output
+build/

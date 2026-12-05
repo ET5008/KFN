@@ -1,0 +1,142 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1d2430;
+  --muted: #667085;
+  --border: #e3e6eb;
+  --accent: #3b5bdb;
+  --accent-soft: #e7ecff;
+  --highlight: #e8590c;
+  --ok: #2b8a3e;
+  --err: #c92a2a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3 { margin: 0 0 0.75rem; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1rem; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 1.1rem; }
+.topbar nav { display: flex; gap: 0.25rem; }
+.topbar nav a {
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.topbar nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+main { padding: 1.5rem; max-width: 1200px; margin: 0 auto; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.roster-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 800px) { .roster-layout { grid-template-columns: 1fr; } }
+
+button {
+  font: inherit;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+input:not([type]), input[type="text"] {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.inline-form { display: flex; gap: 0.5rem; flex: 1; }
+.inline-form input { flex: 1; }
+.toolbar { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; flex-wrap: wrap; }
+.toolbar > span { margin-right: auto; color: var(--muted); }
+
+.people { list-style: none; padding: 0; margin: 0; }
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.person .present { width: 1.5rem; display: inline-flex; }
+.person .name { flex: 1; }
+.person .actions { display: flex; gap: 0.25rem; }
+.person .actions button { font-size: 0.85rem; padding: 0.2rem 0.5rem; }
+.person.inactive .name { color: var(--muted); text-decoration: line-through; }
+details { margin-top: 1rem; }
+summary { cursor: pointer; color: var(--muted); }
+
+.pairs { padding-left: 1.25rem; }
+.pairs li { margin: 0.35rem 0; }
+.badge {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+.badge.fresh { background: #ebfbee; color: var(--ok); }
+.badge.repeat { background: #fff4e6; color: var(--highlight); }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.error { color: var(--err); }
+.success { color: var(--ok); }
+
+.rounds { padding-left: 1.25rem; }
+.round { margin-bottom: 1rem; }
+.round ul { margin: 0.25rem 0; }
+
+/* Visualizer */
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.graph-wrap { position: relative; }
+.graph { width: 100%; height: 620px; border: 1px solid var(--border); border-radius: 8px; }
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--text);
+  color: #fff;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transform: translate(-50%, -130%);
+}
+.legend { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+.legend .swatch { display: inline-block; width: 1.5rem; height: 4px; vertical-align: middle; margin-right: 0.35rem; border-radius: 2px; }
+.heatmap-scroll { overflow: auto; max-height: 75vh; }
+.heatmap text { font-size: 11px; fill: var(--text); }
+.heatmap .cell:hover { stroke: var(--text); stroke-width: 1.5; }
+.scale { display: inline-block; width: 140px; height: 10px; border-radius: 2px; vertical-align: middle; margin: 0 0.35rem; }
