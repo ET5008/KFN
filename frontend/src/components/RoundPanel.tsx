@@ -50,9 +50,15 @@ export default function RoundPanel({ presentIds }: { presentIds: number[] }) {
       setMessage(`Round #${saved.id} confirmed with ${saved.groups.length} group(s).`);
     });
 
-  const canGenerate = presentIds.length >= 2 && !busy;
+  const canGenerate =
+    presentIds.length >= 2 && k >= 2 && k <= presentIds.length && !busy;
+  const sizeSummary =
+    preview?.groups.length
+      ? `${preview.groups.length} group${preview.groups.length === 1 ? "" : "s"}: ${preview.groups
+          .map((group) => group.members.length)
+          .join(", ")}`
+      : null;
 
-  // TODO(lane D): polish. Ideas from SPEC.md: show "first time together" per group, sizes summary.
   return (
     <section className="card round-panel">
       <h2>This round</h2>
@@ -65,10 +71,12 @@ export default function RoundPanel({ presentIds }: { presentIds: number[] }) {
         <input
           type="number"
           min={2}
-          max={10}
+          max={Math.min(10, presentIds.length || 10)}
           value={k}
           aria-label="Group size k"
-          onChange={(e) => setK(Math.max(2, Number(e.target.value) || 2))}
+          onChange={(e) =>
+            setK(Math.max(2, Math.min(10, presentIds.length || 10, Number(e.target.value) || 2)))
+          }
         />
       </label>
       <div className="toolbar">
@@ -86,13 +94,17 @@ export default function RoundPanel({ presentIds }: { presentIds: number[] }) {
       {message && <p className="success" role="status">{message}</p>}
       {preview && (
         <div className="preview">
-          <ol className="pairs">
+          {sizeSummary && <p className="size-summary">{sizeSummary}</p>}
+          <ol className="group-cards">
             {preview.groups.map((g) => (
-              <li key={g.members.map((m) => m.id).join("-")}>
-                {g.members.map((m) => m.name).join(", ")}
-                <span className={g.max_w === 0 ? "badge fresh" : "badge repeat"}>
-                  {g.max_w === 0 ? "all new" : `some met ${g.max_w}×`}
-                </span>
+              <li className="group-card" key={g.members.map((m) => m.id).join("-")}>
+                <div className="group-card-header">
+                  <strong>Group {preview.groups.indexOf(g) + 1}</strong>
+                  <span className={g.max_w === 0 ? "badge fresh" : "badge repeat"}>
+                    {g.max_w === 0 ? "all new" : `some met ${g.max_w}×`}
+                  </span>
+                </div>
+                <p>{g.members.map((m) => m.name).join(", ")}</p>
               </li>
             ))}
           </ol>

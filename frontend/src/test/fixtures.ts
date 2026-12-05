@@ -3,11 +3,13 @@ import { vi } from "vitest";
 import type { GraphData, Person, Preview, RoundRecord } from "../api";
 import peopleJson from "../../../contracts/people.json";
 import previewJson from "../../../contracts/preview_response.json";
+import mockRoundJson from "../../../contracts/round.json";
 import roundsJson from "../../../contracts/rounds.json";
 import graphJson from "../../../contracts/graph.json";
 
 export const people: Person[] = peopleJson;
 export const preview: Preview = previewJson;
+export const round: RoundRecord = mockRoundJson;
 export const rounds: RoundRecord[] = roundsJson;
 export const graph: GraphData = graphJson;
 

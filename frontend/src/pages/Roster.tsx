@@ -151,7 +151,9 @@ export default function RosterPage() {
   return (
     <div className="roster-layout">
       <section className="card">
-        <h1>Roster</h1>
+        <h1>KFN</h1>
+        <p className="pitch">KNN finds the people most like you. KFN finds the ones you haven't met.</p>
+        <h2>Roster</h2>
         <form onSubmit={add} className="inline-form">
           <input
             placeholder="New person's name"
@@ -179,7 +181,7 @@ export default function RosterPage() {
                 None present
               </button>
             </div>
-            {active.length === 0 && <p className="muted">No one yet. Add people above.</p>}
+            {active.length === 0 && !error && <p className="muted">No people yet. Add people above.</p>}
             <ul className="people">
               {active.map((p) => (
                 <PersonRow

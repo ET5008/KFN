@@ -273,7 +273,13 @@ export default function VisualizerPage() {
             {data.nodes.length} people · {data.edges.length} pairs have met
             {data.latest_round_id !== null && ` · latest round #${data.latest_round_id}`}
           </p>
-          {tab === "graph" ? <GraphView data={data} /> : <HeatmapView data={data} />}
+          {data.nodes.length === 0 ? (
+            <p className="muted">No people yet. Add people on the Roster page.</p>
+          ) : data.latest_round_id === null && data.edges.length === 0 ? (
+            <p className="muted">No confirmed rounds yet. Confirm a round to build interaction history.</p>
+          ) : (
+            tab === "graph" ? <GraphView data={data} /> : <HeatmapView data={data} />
+          )}
         </>
       )}
     </section>
