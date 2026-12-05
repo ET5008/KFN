@@ -7,7 +7,6 @@ KFN_FRONTEND_DIST     Built React app that Django serves (default: ../frontend/d
 DJANGO_SECRET_KEY     Required when DJANGO_DEBUG is false.
 DJANGO_DEBUG          "true"/"false" (default "true" for local dev).
 ALLOWED_HOSTS         Comma-separated (default "localhost,127.0.0.1").
-CORS_ALLOWED_ORIGINS  Comma-separated frontend origins (default: Vite dev server).
 DJANGO_LOG_LEVEL      Log level for the app and Django (default "INFO").
 """
 
@@ -41,14 +40,12 @@ if os.environ.get("KFN_DB") == "lakebase":
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
-    "corsheaders",
     "rest_framework",
     "api",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -95,9 +92,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"
 
-CORS_ALLOWED_ORIGINS = _env_list(
-    "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-)
+# No CORS: Django serves the frontend in production, and Vite proxies /api in development.
 
 REST_FRAMEWORK = {
     # Single organizer, no logins (SPEC.md).
