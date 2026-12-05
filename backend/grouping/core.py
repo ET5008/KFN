@@ -9,9 +9,8 @@ Contract (SPEC.md section 3), fixed in the first 15 minutes; other lanes depend 
 ``history`` is either an iterable of confirmed rounds, each ``{"groups": [[ids], ...]}``,
 or a precomputed ``w`` Counter from ``derive_w``.
 
-Status: group_sizes, derive_w and the cost helpers are done. group_round is a PLACEHOLDER
-(shuffle and chunk) so lanes C and D can run end to end today. Lane A replaces its body with
-the greedy start + swap local search described in the spec. Keep the signature.
+group_round: greedy start (each person seated where they add the least cost) followed by
+pairwise-swap local search, best of ``restarts`` seeded runs. Same seed, same answer.
 """
 
 from __future__ import annotations
@@ -77,6 +76,47 @@ def total_cost(groups: Iterable[Sequence[PersonId]], w: Mapping) -> int:
     return sum(group_cost(g, w) for g in groups)
 
 
+def _greedy(order: list[int], sizes: list[int], c: list[list[int]]) -> list[list[int]]:
+    """Seat each person into the open group where they add the least cost (ties: lowest index)."""
+    groups: list[list[int]] = [[] for _ in sizes]
+    for p in order:
+        row = c[p]
+        best_g, best_add = -1, 0
+        for gi, g in enumerate(groups):
+            if len(g) >= sizes[gi]:
+                continue
+            add = sum(row[x] for x in g)
+            if best_g < 0 or add < best_add:
+                best_g, best_add = gi, add
+        groups[best_g].append(p)
+    return groups
+
+
+def _improve(groups: list[list[int]], c: list[list[int]]) -> None:
+    """Apply improving swaps between groups until a full pass finds none. Mutates groups."""
+    improved = True
+    while improved:
+        improved = False
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                g1, g2 = groups[i], groups[j]
+                for ai in range(len(g1)):
+                    for bi in range(len(g2)):
+                        a, b = g1[ai], g2[bi]
+                        ca, cb = c[a], c[b]
+                        a_in_1 = sum(ca[x] for x in g1) - ca[a]
+                        b_in_2 = sum(cb[x] for x in g2) - cb[b]
+                        a_in_2 = sum(ca[x] for x in g2) - ca[b]
+                        b_in_1 = sum(cb[x] for x in g1) - cb[a]
+                        if (a_in_2 + b_in_1) - (a_in_1 + b_in_2) < 0:
+                            g1[ai], g2[bi] = b, a
+                            improved = True
+
+
+def _index_cost(groups: list[list[int]], c: list[list[int]]) -> int:
+    return sum(c[a][b] for g in groups for a, b in combinations(g, 2))
+
+
 def group_round(
     present_ids: Iterable[PersonId],
     history: History,
@@ -86,19 +126,37 @@ def group_round(
 ) -> GroupingResult:
     """Split present people into groups that minimize repeat meetings.
 
-    PLACEHOLDER: shuffles and chunks by group_sizes. Valid, but ignores history.
-    TODO(lane A): greedy start + pairwise-swap local search, best of ``restarts`` seeded runs.
+    Cost of a grouping = sum over groups of w(i, j)^2 for every pair inside. Runs a greedy
+    start plus pairwise-swap local search ``restarts`` times from seeds derived from ``seed``
+    and keeps the lowest cost (ties go to the earliest run).
     """
     present = list(present_ids)
     if len(set(present)) != len(present):
         raise ValueError("present_ids contains duplicates")
     w = _as_w(history)
-    rng = random.Random(seed)
-    rng.shuffle(present)
+    sizes = group_sizes(len(present), k)
+    if not present:
+        return GroupingResult(groups=[], total_cost=0)
 
-    groups: list[list[PersonId]] = []
-    start = 0
-    for size in group_sizes(len(present), k):
-        groups.append(present[start : start + size])
-        start += size
-    return GroupingResult(groups=groups, total_cost=total_cost(groups, w))
+    n = len(present)
+    c = [[0] * n for _ in range(n)]
+    for i, j in combinations(range(n), 2):
+        v = w.get(frozenset((present[i], present[j])), 0) ** 2
+        c[i][j] = c[j][i] = v
+
+    master = random.Random(seed)
+    best: list[list[int]] | None = None
+    best_cost = 0
+    for _ in range(max(1, restarts)):
+        order = list(range(n))
+        random.Random(master.getrandbits(64)).shuffle(order)
+        groups = _greedy(order, sizes, c)
+        _improve(groups, c)
+        cost = _index_cost(groups, c)
+        if best is None or cost < best_cost:
+            best, best_cost = groups, cost
+            if cost == 0:
+                break
+
+    out = [[present[i] for i in g] for g in best]
+    return GroupingResult(groups=out, total_cost=total_cost(out, w))
