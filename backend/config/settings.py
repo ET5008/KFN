@@ -8,6 +8,7 @@ DJANGO_SECRET_KEY     Required when DJANGO_DEBUG is false.
 DJANGO_DEBUG          "true"/"false" (default "true" for local dev).
 ALLOWED_HOSTS         Comma-separated (default "localhost,127.0.0.1").
 CORS_ALLOWED_ORIGINS  Comma-separated frontend origins (default: Vite dev server).
+DJANGO_LOG_LEVEL      Log level for the app and Django (default "INFO").
 """
 
 import os
@@ -65,7 +66,7 @@ TEMPLATES = [
 ]
 
 if os.environ.get("KFN_DB") == "lakebase":
-    # Lane B. ENGINE "lakebase" is backend/lakebase/base.py: Postgres with a fresh OAuth
+    # ENGINE "lakebase" is backend/lakebase/base.py: Postgres with a fresh OAuth
     # token as the password on every new connection. Tokens last 1 hour, so connections
     # are recycled well before that.
     DATABASES = {
@@ -111,3 +112,22 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 3600
     # No SECURE_SSL_REDIRECT: the platform terminates TLS and its health checks use plain HTTP.
     # No CSRF middleware: the API uses no cookies or sessions, so there is nothing to forge.
+
+# Everything goes to stdout so the Databricks App log viewer (`databricks apps logs`) shows it.
+# django.request logs every 5xx with its traceback, even when DEBUG is false.
+LOG_LEVEL = os.environ.get("DJANGO_LOG_LEVEL", "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout", "formatter": "plain"},
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.db.backends": {"level": "WARNING"},
+    },
+}

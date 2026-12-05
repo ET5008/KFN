@@ -11,5 +11,6 @@ urlpatterns = [
     path("rounds/confirm/", views.confirm_round, name="round-confirm"),
     path("rounds/", views.list_rounds, name="round-list"),
     path("graph/", views.graph, name="graph"),
+    path("health/", views.health, name="health"),
     *router.urls,
 ]

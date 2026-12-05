@@ -1,8 +1,10 @@
-"""KFN API. Owner: lane C. Contract: SPEC.md section 5 and contracts/*.json."""
+"""KFN API. Contract: SPEC.md section 5 and contracts/*.json."""
 
 from __future__ import annotations
 
-from django.db import transaction
+import logging
+
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view
@@ -14,6 +16,8 @@ from grouping import group_cost, group_round
 from .models import Group, GroupMember, Person, Round
 from .serializers import ConfirmSerializer, PersonSerializer, PreviewSerializer
 from .services import save_round, w_from_db
+
+logger = logging.getLogger(__name__)
 
 
 class PersonViewSet(viewsets.ModelViewSet):
@@ -126,3 +130,16 @@ def graph(request: Request) -> Response:
         "latest_round_groups": latest_groups,
         "latest_round_id": latest_id,
     })
+
+
+@api_view(["GET"])
+def health(request: Request) -> Response:
+    """Liveness and database check for uptime monitors: 200 when the database answers, else 503."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except DatabaseError:
+        logger.exception("Health check: database unreachable")
+        return Response({"status": "error", "database": "unreachable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response({"status": "ok", "database": "ok"})
