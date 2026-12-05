@@ -1,24 +1,14 @@
 # Lane D status
 
-- Polished round cards, badges, and size summary.
-- Disabled Generate for fewer than 2 present people or k outside the valid range.
-- Added KFN name and pitch to the Roster page.
-- Added no-person, no-round, loading, and API error states across Roster, History, and Visualizer.
-- Kept latest-round graph highlighting and accurate graph legend.
-- Added demo click-path in `frontend/DEMO.md`.
-- Fixed Vitest localStorage setup for the current runtime.
-- Added contract-fixture-driven unified MVP-flow tests for preview, regenerate, confirm, history, k = 2, and invalid attendance/k.
-- Added mock and live frontend startup instructions to `frontend/DEMO.md`.
-
-## Validation
-
+- Fixed the stale heatmap color test to match the current matcha palette and verify zero, intermediate, and maximum values.
+- Frontend features reviewed: roster and pitch, group preview and controls, history groups, graph highlighting, legend, and empty/error states are present.
 - `npx tsc`: passed.
-- `npx vitest run`: 3 files passed, 17 tests passed.
-- `npm run build`: passed.
-- Mock-mode route smoke check: `/`, `/history`, and `/visualize` returned HTTP 200.
-- Initial baseline: 7 tests failed because localStorage was unavailable; fixed in test setup.
-
-## Left
-
-- Real-backend end-to-end demo after Lane C API is available.
-- Record backup screen capture once the live backend works.
+- `npx vitest run`: Test Files 3 passed; Tests 17 passed.
+- `npm run build`: passed; Vite produced `frontend/dist`.
+- Interaction graph now has more space, uses the site's body font for labels, and draws a red string path connecting all people beneath meeting edges.
+- Increased graph repulsion and ideal edge length again, and reduced string/meeting line widths and shadows for more name separation and lighter lines.
+- Removed the all-people path; only confirmed meeting edges remain. The graph opens in a spaced circle layout.
+- Meeting edges now use varied curved paths, and graph name labels are larger (18px).
+- Updated the graph test to distinguish the connecting string from confirmed meeting edges; tests were not rerun after this graph change.
+- Mock and live API click-through and a real-backend screen capture remain unverified in this environment.
+- No changes needed from other lanes.

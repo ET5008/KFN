@@ -15,16 +15,16 @@ export default function HistoryPage() {
 
   return (
     <section className="card">
-      <h1>History</h1>
+      <h1>history</h1>
       {error && <p className="error" role="alert">{error}</p>}
-      {!rounds && !error && <p>Loading…</p>}
-      {rounds && rounds.length === 0 && <p className="muted">No confirmed rounds yet.</p>}
+      {!rounds && !error && <p>loading…</p>}
+      {rounds && rounds.length === 0 && <p className="muted">no confirmed rounds yet.</p>}
       {rounds && rounds.length > 0 && (
         <ol className="rounds" reversed>
           {rounds.map((r) => (
             <li key={r.id} className="round">
               <h3>
-                Round #{r.id} <span className="muted small">(k = {r.k})</span>{" "}
+                round #{r.id} <span className="muted small">(k = {r.k})</span>{" "}
                 <time className="muted small" dateTime={r.created_at}>
                   {new Date(r.created_at).toLocaleString()}
                 </time>

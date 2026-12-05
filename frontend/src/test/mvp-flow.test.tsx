@@ -23,15 +23,15 @@ describe("KFN MVP flow", () => {
     localStorage.setItem("kfn.present", JSON.stringify([1, 2, 3, 4, 5, 6, 7]));
     renderApp();
 
-    const kInput = await screen.findByLabelText("Group size k");
+    const kInput = await screen.findByLabelText("group size k");
     fireEvent.change(kInput, { target: { value: "3" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
+    fireEvent.click(await screen.findByRole("button", { name: "generate" }));
 
     expect(await screen.findByText("Ana, Dev, Gus")).toBeInTheDocument();
     expect(screen.getByText("2 groups: 3, 4")).toBeInTheDocument();
     expect(screen.getByText("all new")).toBeInTheDocument();
 
-    const regenerate = screen.getByRole("button", { name: "Regenerate" });
+    const regenerate = screen.getByRole("button", { name: "regenerate" });
     fireEvent.click(regenerate);
 
     const previewCalls = fetchMock.mock.calls.filter((call) =>
@@ -44,13 +44,13 @@ describe("KFN MVP flow", () => {
     expect(previewBody.seed).toBeTypeOf("number");
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "confirm" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Round #2 confirmed");
+    fireEvent.click(screen.getByRole("button", { name: "confirm" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("round #2 confirmed");
 
-    fireEvent.click(screen.getByRole("link", { name: "History" }));
-    expect(await screen.findByText(/Round #2/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "history" }));
+    expect(await screen.findByText(/round #2/)).toBeInTheDocument();
     expect(screen.getByText("Ana, Dev, Gus")).toBeInTheDocument();
   });
 
@@ -59,8 +59,8 @@ describe("KFN MVP flow", () => {
     localStorage.setItem("kfn.present", JSON.stringify([1, 2, 3, 4, 5, 6, 7]));
     renderApp();
 
-    fireEvent.change(await screen.findByLabelText("Group size k"), { target: { value: "2" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
+    fireEvent.change(await screen.findByLabelText("group size k"), { target: { value: "2" } });
+    fireEvent.click(await screen.findByRole("button", { name: "generate" }));
     expect(await screen.findByText("Ana, Dev, Gus")).toBeInTheDocument();
 
     const call = fetchMock.mock.calls.find((item) =>
@@ -71,17 +71,31 @@ describe("KFN MVP flow", () => {
     expect(body.present_ids).toHaveLength(7);
   });
 
+  it("clears the current groups immediately when attendance changes", async () => {
+    stubApi({ "/people/": people, "/rounds/preview/": preview });
+    localStorage.setItem("kfn.present", JSON.stringify([1, 2, 3, 4, 5, 6, 7]));
+    const { container } = renderApp();
+
+    fireEvent.click(await screen.findByRole("button", { name: "generate" }));
+    expect(await screen.findByText("2 groups: 3, 4")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Gus present"));
+    expect(screen.queryByText("2 groups: 3, 4")).not.toBeInTheDocument();
+    expect(container.querySelector(".group-cards")).toBeNull();
+    expect(screen.getByRole("button", { name: "confirm" })).toBeDisabled();
+  });
+
   it("prevents generation with fewer than two people or k above attendance", async () => {
     stubApi({ "/people/": people });
     localStorage.setItem("kfn.present", JSON.stringify([1]));
     renderApp();
 
-    const generate = await screen.findByRole("button", { name: "Generate" });
+    const generate = await screen.findByRole("button", { name: "generate" });
     expect(generate).toBeDisabled();
-    expect(screen.getByText("1 present. Mark at least 2 people present")).toBeInTheDocument();
+    expect(screen.getByText("1 present. mark at least 2 people present")).toBeInTheDocument();
 
-    const kInput = screen.getByLabelText("Group size k");
+    const kInput = screen.getByLabelText("group size k");
     fireEvent.change(kInput, { target: { value: "99" } });
-    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "generate" })).toBeDisabled();
   });
 });

@@ -10,22 +10,22 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">KFN</span>
+        <span className="brand">kfn</span>
         <nav>
           <NavLink to="/" end>
-            Roster &amp; round
+            roster &amp; round
           </NavLink>
-          <NavLink to="/history">History</NavLink>
-          <NavLink to="/visualize">Visualizer</NavLink>
+          <NavLink to="/history">history</NavLink>
+          <NavLink to="/visualize">visualizer</NavLink>
         </nav>
       </header>
       <main>
-        <Suspense fallback={<p>Loading…</p>}>
+        <Suspense fallback={<p>loading…</p>}>
           <Routes>
             <Route path="/" element={<RosterPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/visualize" element={<VisualizerPage />} />
-            <Route path="*" element={<p>Page not found.</p>} />
+            <Route path="*" element={<p>page not found.</p>} />
           </Routes>
         </Suspense>
       </main>

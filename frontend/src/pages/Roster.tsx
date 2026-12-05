@@ -63,8 +63,8 @@ function PersonRow({
       )}
       {editing ? (
         <form onSubmit={save} className="inline-form">
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="New name" autoFocus />
-          <button type="submit">Save</button>
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="new name" autoFocus />
+          <button type="submit">save</button>
           <button
             type="button"
             onClick={() => {
@@ -81,10 +81,10 @@ function PersonRow({
       {!editing && (
         <span className="actions">
           <button type="button" onClick={() => setEditing(true)}>
-            Rename
+            rename
           </button>
           <button type="button" onClick={toggleActive}>
-            {person.active ? "Deactivate" : "Reactivate"}
+            {person.active ? "deactivate" : "reactivate"}
           </button>
         </span>
       )}
@@ -151,15 +151,15 @@ export default function RosterPage() {
   return (
     <div className="roster-layout">
       <section className="card">
-        <h1>KFN</h1>
-        <p className="pitch">KNN finds the people most like you. KFN finds the ones you haven't met.</p>
-        <h2>Roster</h2>
+        <h1>kfn</h1>
+        <p className="pitch">knn finds the people most like you. kfn finds the ones you haven't met.</p>
+        <h2>roster</h2>
         <form onSubmit={add} className="inline-form">
           <input
-            placeholder="New person's name"
+            placeholder="new person's name"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            aria-label="New person's name"
+            aria-label="new person's name"
           />
           <button type="submit" disabled={!newName.trim()}>
             Add
@@ -167,7 +167,7 @@ export default function RosterPage() {
         </form>
         {error && <p className="error" role="alert">{error}</p>}
         {loading ? (
-          <p>Loading…</p>
+          <p>loading…</p>
         ) : (
           <>
             <div className="toolbar">
@@ -175,13 +175,13 @@ export default function RosterPage() {
                 {presentIds.length} of {active.length} present
               </span>
               <button type="button" onClick={() => setPresent(new Set(active.map((p) => p.id)))}>
-                All present
+                all present
               </button>
               <button type="button" onClick={() => setPresent(new Set())}>
-                None present
+                none present
               </button>
             </div>
-            {active.length === 0 && !error && <p className="muted">No people yet. Add people above.</p>}
+            {active.length === 0 && !error && <p className="muted">no people yet. add people above.</p>}
             <ul className="people">
               {active.map((p) => (
                 <PersonRow
@@ -196,7 +196,7 @@ export default function RosterPage() {
             </ul>
             {inactive.length > 0 && (
               <details open={showInactive} onToggle={(e) => setShowInactive(e.currentTarget.open)}>
-                <summary>Deactivated ({inactive.length})</summary>
+                <summary>deactivated ({inactive.length})</summary>
                 <ul className="people">
                   {inactive.map((p) => (
                     <PersonRow
