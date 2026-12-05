@@ -1,14 +1,13 @@
-# Lane B status (blocked on workspace access, tasks 2-7 not started)
-- Done: branch `lane-b-databricks` merged with `origin/main`; `backend/.venv` created.
-- Backend tests (SQLite): `332 passed in 13.64s`.
-- `sh databricks/build_app.sh` now builds; fixed it to drop `backend/.venv` (bundle 87 MB -> 868 KB).
-- Local smoke test of `build/app` (DEBUG=false, runserver): `/`, client routes and JS assets return 200;
-  `/api/people/` returns `[]`. So spa.py + settings work in production mode.
-- Task 1 hello-world App written (outside the repo) and ready: echoes port env vars and Host header.
-- Not done: no deploy. The Databricks CLI is not installed and no workspace login exists.
-- Unverified: `DATABRICKS_APP_PORT`, the `.databricksapps.com` suffix, Lakebase token auth, persistence.
-- Needed from a human: CLI installed + `databricks auth login`; App created (name + SP client id);
-  Lakebase project (host + `projects/.../branches/.../endpoints/...`); Databricks email.
-- Then: hello world -> fill app.yaml -> SP role/grants in Lakebase SQL -> build, sync, deploy ->
-  redeploy persistence check -> rewrite databricks/README.md with the working commands.
+# Lane B status: deployed, success check 4 passes
+- Live: https://kfn-7474660439731669.aws.databricksapps.com (App `kfn`, Lakebase `projects/kfn/.../primary`).
+- Hello world confirmed `DATABRICKS_APP_PORT=8000`, Python 3.11, host suffix `.aws.databricksapps.com`.
+- Lakebase role for the App service principal created by CLI; CONNECT/CREATE grants applied by psycopg.
+- `app.yaml` filled in. `start.sh` fixed: no `cd` (the App's PATH has a relative `.venv/bin`), and it
+  makes a random `DJANGO_SECRET_KEY` because creating a secret scope was not allowed in this session.
+- Deploy: migrations ran on Lakebase as the App; `/` 200; `/api/people/` 200.
+- Success check 4: POST "Persistence Test" (id 1) → redeploy → still returned by GET. That row is
+  still in the live DB (no delete endpoint); PATCH `active:false` to hide it if needed.
+- Backend tests (SQLite): `332 passed in 3.93s`.
+- `databricks/README.md` rewritten with the working commands (use `workspace import-dir`, not `sync`).
+- Left: redeploy on demo day (Free Edition Apps stop after 24 h); redeploy after other lanes merge.
 - Cross-lane asks: none.

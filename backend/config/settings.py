@@ -34,7 +34,7 @@ ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
 # Render (backup host) sets this automatically for web services.
 if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
-# Databricks Apps. TODO(lane B): VERIFY the App's hostname suffix after the first deploy.
+# Databricks Apps. Verified Dec 5: App URLs look like kfn-<id>.aws.databricksapps.com.
 if os.environ.get("KFN_DB") == "lakebase":
     ALLOWED_HOSTS.append(".databricksapps.com")
 
