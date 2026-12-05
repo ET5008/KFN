@@ -24,7 +24,7 @@ frontend/ (React + Vite) --HTTP /api--> backend/api/ (Django + DRF) --calls--> b
 | `backend/lakebase/` | Django DB backend that signs in to Lakebase with a fresh OAuth token. |
 | `frontend/` | The UI: roster, round panel (choose k, preview, regenerate, confirm), history, graph and heatmap. |
 | `contracts/` | Example JSON for every endpoint. Frontend mock mode and backend shape tests both read it. |
-| `databricks/` | `app.yaml`, `start.sh`, `build_app.sh` and the deploy guide. |
+| `databricks/` | `app.yaml`, `start.sh`, `build_app.sh`, `deploy.sh` and the deploy guide. |
 
 ## API
 
@@ -45,7 +45,7 @@ Requires Python 3.11+ and Node 20+.
 # Backend
 cd backend
 python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt        # macOS/Linux: .venv/bin/pip
+.venv/Scripts/pip install -r requirements-dev.txt    # macOS/Linux: .venv/bin/pip
 .venv/Scripts/python manage.py migrate
 .venv/Scripts/python manage.py seed_demo             # 16 demo people and 3 rounds (optional)
 .venv/Scripts/python manage.py runserver             # API on :8000
@@ -64,8 +64,10 @@ cd backend && .venv/Scripts/python -m pytest         # grouping + API, on SQLite
 cd frontend && npx tsc && npx vitest run
 ```
 
-Keep both green before merging to `main`. To change an API shape, edit `contracts/*.json` and the
-matching types in `frontend/src/api.ts` together; the backend shape tests and the frontend tests
+CI (`.github/workflows/ci.yml`) runs both on every push to `main` and every pull request; keep
+them green before merging. Deploy with `sh databricks/deploy.sh`.
+
+To change an API shape, edit `contracts/*.json` and the matching types in `frontend/src/api.ts` together; the backend shape tests and the frontend tests
 both read those files.
 
 ## Configuration

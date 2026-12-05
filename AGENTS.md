@@ -27,4 +27,5 @@ cd backend && .venv/Scripts/python -m pytest              # whole backend (group
 cd backend && .venv/Scripts/python manage.py check
 cd frontend && npx tsc && npx vitest run                  # frontend
 sh databricks/build_app.sh                                # build the App bundle (from repo root)
+sh databricks/deploy.sh                                   # deploy to production (only when a human asks)
 ```
