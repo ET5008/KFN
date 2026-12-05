@@ -1,15 +1,12 @@
 // Typed client for the KFN API.
 // Types mirror contracts/*.json (SPEC.md section 5). Change both together.
 //
-// Mock mode: `VITE_MOCK=true npm run dev` answers every call from contracts/*.json, so the
-// frontend works without Django. Mutations in mock mode return the example and save nothing.
+// Mock mode: `VITE_MOCK=true npm run dev` answers every call from contracts/*.json (see mock.ts),
+// so the frontend works without Django. mock.ts is loaded only in mock mode, so production
+// builds don't include it or the example data.
 //
 // VITE_API_BASE_URL overrides the API base (default "/api": Vite proxies it in dev, and on
 // Databricks Django serves the frontend from the same origin).
-import mockPeople from "../../contracts/people.json";
-import mockRound from "../../contracts/round.json";
-import mockRounds from "../../contracts/rounds.json";
-import mockGraph from "../../contracts/graph.json";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/$/, "");
 const MOCK = import.meta.env.VITE_MOCK === "true";
@@ -107,62 +104,21 @@ const live = {
   graph: () => request<GraphData>("/graph/"),
 };
 
-const resolve = <T,>(value: unknown) => Promise.resolve(structuredClone(value) as T);
-let mockRoundsState: RoundRecord[] = structuredClone(mockRounds);
+export type Api = typeof live;
 
-function mockGroups(presentIds: number[], k: number): PersonRef[][] {
-  const present = mockPeople.filter((person) => presentIds.includes(person.id));
-  if (present.length === 0) return [];
-
-  const q = Math.floor(present.length / k);
-  const r = present.length % k;
-  const sizes =
-    present.length <= k
-      ? [present.length]
-      : r === 0
-        ? Array<number>(q).fill(k)
-        : r === 1
-          ? [...Array<number>(q - 1).fill(k), k + 1]
-          : [...Array<number>(q).fill(k), r];
-
-  let offset = 0;
-  return sizes.map((size) => {
-    const group = present.slice(offset, offset + size).map(({ id, name }) => ({ id, name }));
-    offset += size;
-    return group;
-  });
+// Each call loads mock.ts on first use. When VITE_MOCK is unset at build time, MOCK is the
+// constant false and the bundler drops this branch and the mock module.
+function lazyMock(): Api {
+  const load = () => import("./mock").then((m) => m.mock);
+  return {
+    listPeople: () => load().then((m) => m.listPeople()),
+    addPerson: (name) => load().then((m) => m.addPerson(name)),
+    updatePerson: (id, patch) => load().then((m) => m.updatePerson(id, patch)),
+    preview: (presentIds, k, seed) => load().then((m) => m.preview(presentIds, k, seed)),
+    confirm: (k, groups) => load().then((m) => m.confirm(k, groups)),
+    listRounds: () => load().then((m) => m.listRounds()),
+    graph: () => load().then((m) => m.graph()),
+  };
 }
 
-const mock: typeof live = {
-  listPeople: () => resolve<Person[]>(mockPeople),
-  addPerson: (name) =>
-    resolve<Person>({ id: Date.now(), name, active: true, created_at: new Date().toISOString() }),
-  updatePerson: (id, patch) =>
-    resolve<Person>({ ...(mockPeople.find((p) => p.id === id) ?? mockPeople[0]), ...patch }),
-  preview: (presentIds, k) => {
-    const groups = mockGroups(presentIds, k);
-    return resolve<Preview>({
-      k,
-      groups: groups.map((members) => ({ members, cost: 0, max_w: 0 })),
-      total_cost: 0,
-    });
-  },
-  confirm: (k, groups) => {
-    const peopleById = new Map(mockPeople.map(({ id, name }) => [id, name]));
-    const saved: RoundRecord = {
-      ...mockRound,
-      id: Math.max(0, ...mockRoundsState.map((round) => round.id)) + 1,
-      k,
-      created_at: new Date().toISOString(),
-      groups: groups.map((group) =>
-        group.map((id) => ({ id, name: peopleById.get(id) ?? `person ${id}` })),
-      ),
-    };
-    mockRoundsState = [saved, ...mockRoundsState];
-    return resolve<RoundRecord>(saved);
-  },
-  listRounds: () => resolve<RoundRecord[]>(mockRoundsState),
-  graph: () => resolve<GraphData>(mockGraph),
-};
-
-export const api = MOCK ? mock : live;
+export const api: Api = MOCK ? lazyMock() : live;
