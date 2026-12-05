@@ -1,6 +1,7 @@
 # Databricks App definition. Owner: lane B. Copied to the bundle root by build_app.sh.
-# TODO(lane B): VERIFY every value against your Free Edition workspace and the Lakebase
-# tutorial (https://docs.databricks.com/aws/en/oltp/projects/tutorial-databricks-apps-autoscaling).
+# Values verified on the Free Edition workspace on Dec 5 (see databricks/README.md).
+# DJANGO_SECRET_KEY is not set here: start.sh generates a random one at each start
+# (KFN has no logins or sessions, so nothing depends on it staying the same).
 command: ["sh", "start.sh"]
 
 env:
@@ -8,17 +9,15 @@ env:
     value: "lakebase"
   - name: DJANGO_DEBUG
     value: "false"
-  - name: DJANGO_SECRET_KEY
-    value: "TODO-lane-B-set-a-random-value"   # hackathon only; use an App secret if time allows
   - name: PGHOST
-    value: "TODO-lane-B-lakebase-host"
+    value: "ep-jolly-hall-d803brf3.database.us-east-2.cloud.databricks.com"
   - name: PGDATABASE
     value: "databricks_postgres"
-  - name: PGUSER
-    value: "TODO-lane-B-app-service-principal-client-id"
+  - name: PGUSER   # the App's service principal client id
+    value: "f5e904a5-11c9-4eee-b89e-39e168c93e85"
   - name: PGPORT
     value: "5432"
   - name: PGSSLMODE
     value: "require"
   - name: ENDPOINT_NAME
-    value: "projects/TODO/branches/TODO/endpoints/TODO"
+    value: "projects/kfn/branches/production/endpoints/primary"

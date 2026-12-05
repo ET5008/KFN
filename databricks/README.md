@@ -1,35 +1,77 @@
 # databricks/ (lane B)
 
 Everything needed to run KFN as one Databricks App on Free Edition, with Lakebase (Postgres)
-as the database. Nothing here is verified on a real workspace yet: lane B's first job
-(0:15 to 1:00) is a hello-world deploy to confirm the steps below.
+as the database. **Verified Dec 5:** the App serves the UI and `/api/people/` from Lakebase,
+and data survives a redeploy.
+
+Live App: https://kfn-7474660439731669.aws.databricksapps.com (needs a Databricks login).
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `app.yaml` | App command and environment (Lakebase connection details are TODO) |
-| `start.sh` | Runs migrations, then gunicorn on the App's port |
+| `app.yaml` | App command and environment (Lakebase host, App service principal, endpoint) |
+| `start.sh` | Makes a random Django secret key, runs migrations, then gunicorn on `$DATABRICKS_APP_PORT` |
 | `build_app.sh` | Builds the frontend and assembles `build/app/` for upload |
+| `SETUP-GUIDE.md` | First-time setup steps for a person in the Databricks web UI |
 | `../backend/lakebase/base.py` | Django DB backend that puts a fresh OAuth token in the password |
 | `../backend/config/spa.py` | Django serves `frontend/dist`, so the App has one origin |
 
-## Steps (VERIFY each one)
+## Workspace values (from `databricks apps get kfn` and `databricks postgres list-endpoints`)
 
-1. In the workspace, create the Lakebase project (Free Edition allows one) and note its host and
-   endpoint name (`projects/.../branches/.../endpoints/...`).
-2. Create the App in the UI (Compute → Apps) so it gets a service principal. Note its client id.
-3. In the Lakebase SQL editor, create a Postgres role for that service principal with OAuth
-   authentication, and grant it rights on the database (see the tutorial below).
-4. Fill in the TODO values in `app.yaml`.
-5. `sh databricks/build_app.sh` from the repo root.
-6. Upload and deploy, for example with the Databricks CLI:
-   `databricks sync build/app /Workspace/Users/<you>/kfn` then
-   `databricks apps deploy <app-name> --source-code-path /Workspace/Users/<you>/kfn`.
-7. Success check 4: add a person, preview, confirm, redeploy, and check the data is still there.
+| What | Value |
+| --- | --- |
+| CLI profile | `kfn` |
+| App | `kfn`, service principal client id `f5e904a5-11c9-4eee-b89e-39e168c93e85` |
+| Lakebase endpoint | `projects/kfn/branches/production/endpoints/primary` |
+| Lakebase host | `ep-jolly-hall-d803brf3.database.us-east-2.cloud.databricks.com` |
+| Upload folder | `/Workspace/Users/tran.ethan.000@gmail.com/kfn` |
 
-Local test against Lakebase (optional): set `KFN_DB=lakebase` and the `PG*` and `ENDPOINT_NAME`
-variables in your shell, with `PGUSER` set to your Databricks email, after `databricks auth login`.
+## Redeploy (the commands that worked)
+
+From the repo root in Git Bash. `MSYS_NO_PATHCONV=1` stops Git Bash rewriting `/Workspace/...` into a
+Windows path. Use `workspace import-dir`, not `databricks sync`: `sync` skips `build/` because it is
+in `.gitignore`, uploads nothing, and the deploy then fails with "no files found".
+
+```bash
+export MSYS_NO_PATHCONV=1
+sh databricks/build_app.sh
+databricks workspace import-dir build/app /Workspace/Users/tran.ethan.000@gmail.com/kfn --overwrite --profile kfn
+databricks apps deploy kfn --source-code-path /Workspace/Users/tran.ethan.000@gmail.com/kfn --profile kfn
+databricks apps logs kfn --profile kfn     # migrations + gunicorn "Listening at: http://0.0.0.0:8000"
+```
+
+Call the API from a terminal (App URLs need a Databricks OAuth token):
+
+```bash
+TOK=$(databricks auth token --profile kfn -o json | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+curl -H "Authorization: Bearer $TOK" https://kfn-7474660439731669.aws.databricksapps.com/api/people/
+```
+
+## One-time setup (already done for this workspace)
+
+1. Create the App `kfn` (Compute → Apps → custom app) and the Lakebase project `kfn`: see `SETUP-GUIDE.md`.
+2. Create the App's Postgres role:
+   ```bash
+   databricks postgres create-role projects/kfn/branches/production --role-id <SP_CLIENT_ID> --profile kfn \
+     --json '{"spec": {"identity_type": "SERVICE_PRINCIPAL", "postgres_role": "<SP_CLIENT_ID>", "auth_method": "LAKEBASE_OAUTH_V1"}}'
+   ```
+3. Grant it rights, as your own user (SQL editor, or psycopg with a token from `generate_database_credential`):
+   ```sql
+   GRANT CONNECT, CREATE ON DATABASE databricks_postgres TO "<SP_CLIENT_ID>";
+   GRANT USAGE, CREATE ON SCHEMA public TO "<SP_CLIENT_ID>";
+   ```
+4. Put the host, client id and endpoint in `app.yaml`.
+
+The App runs the migrations, so its service principal owns the tables. Don't run `migrate` against
+Lakebase as yourself first, or the App can't change tables you created.
+
+## Facts confirmed on the App runtime
+
+- Port: `DATABRICKS_APP_PORT=8000`. Python 3.11. The App installs `requirements.txt` from the bundle root.
+- PATH has a relative `.venv/bin`, so `start.sh` must not `cd` before calling `python` (this crashed the first deploy).
+- The App's hostname ends in `.aws.databricksapps.com`, which the `.databricksapps.com` entry in `ALLOWED_HOSTS` matches.
+- `DJANGO_SECRET_KEY` changes on each start (KFN has no sessions). Creating a secret scope was skipped.
 
 ## Free Edition facts (read Dec 5)
 
@@ -43,5 +85,5 @@ Sources: [Free Edition limitations](https://docs.databricks.com/aws/en/getting-s
 
 ## Backup
 
-If the App isn't working at the 2:15 gate, deploy to Render with the pair-y v1 `render.yaml`
-pattern and point `DATABASE_URL` at any Postgres.
+If the App stops working, deploy to Render with the pair-y v1 `render.yaml` pattern and point
+`DATABASE_URL` at any Postgres.

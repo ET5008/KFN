@@ -1,16 +1,13 @@
-# Lane B status
-- Incomplete: read the lane brief, SPEC sections 3/5, and existing platform files.
-- No application code changed; no workspace deployment was possible.
-- Starting check: `sh databricks/build_app.sh`.
-- Result: `sh: tsc: command not found` (exit 127); frontend dependencies are missing.
-- Databricks CLI is not installed or not on PATH in this environment.
-- Stopped at task 1 per the brief's missing-prerequisites rule.
-- Human next: install the Databricks CLI and authenticate to the Free Edition workspace.
-- Human next: create/identify the App and Lakebase project in that workspace.
-- Needed: workspace URL/profile, App name, and App service-principal client ID.
-- Needed: Lakebase host and endpoint resource name (`projects/.../branches/.../endpoints/...`).
-- Next: deploy hello world; verify the port variable and hostname before changing production config.
-- Then configure the App secret/DB values and create/grant the Lakebase OAuth role.
-- Install frontend dependencies, build/upload/deploy KFN, and run backend SQLite tests.
-- Verify `/api/people/` uses Lakebase and records survive a redeploy.
-- No cross-lane source changes requested; no live deployment or persistence checks passed.
+# Lane B status: deployed, success check 4 passes
+- Live: https://kfn-7474660439731669.aws.databricksapps.com (App `kfn`, Lakebase `projects/kfn/.../primary`).
+- Hello world confirmed `DATABRICKS_APP_PORT=8000`, Python 3.11, host suffix `.aws.databricksapps.com`.
+- Lakebase role for the App service principal created by CLI; CONNECT/CREATE grants applied by psycopg.
+- `app.yaml` filled in. `start.sh` fixed: no `cd` (the App's PATH has a relative `.venv/bin`), and it
+  makes a random `DJANGO_SECRET_KEY` because creating a secret scope was not allowed in this session.
+- Deploy: migrations ran on Lakebase as the App; `/` 200; `/api/people/` 200.
+- Success check 4: POST "Persistence Test" (id 1) → redeploy → still returned by GET. That row is
+  still in the live DB (no delete endpoint); PATCH `active:false` to hide it if needed.
+- Backend tests (SQLite): `332 passed in 3.93s`.
+- `databricks/README.md` rewritten with the working commands (use `workspace import-dir`, not `sync`).
+- Left: redeploy on demo day (Free Edition Apps stop after 24 h); redeploy after other lanes merge.
+- Cross-lane asks: none.

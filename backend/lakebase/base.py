@@ -13,7 +13,8 @@ WorkspaceClient() uses your Databricks CLI login.
 
 Source: databricks-sdk >= 0.81.0, PostgresAPI.generate_database_credential(endpoint=...),
 and https://docs.databricks.com/aws/en/oltp/projects/tutorial-databricks-apps-autoscaling
-TODO(lane B): VERIFY on Free Edition in the first 30 minutes (hello-world deploy).
+Verified Dec 5 on Free Edition: the App migrates and serves /api/people/ through this backend,
+and locally with PGUSER = your email and the `kfn` CLI profile.
 """
 
 from __future__ import annotations

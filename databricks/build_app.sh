@@ -15,6 +15,7 @@ cp "$ROOT/backend/requirements.txt" "$OUT/requirements.txt"
 cp -r "$ROOT/backend" "$OUT/backend"
 cp -r "$ROOT/contracts" "$OUT/contracts"
 cp -r "$ROOT/frontend/dist" "$OUT/frontend/dist"
-rm -rf "$OUT/backend/db.sqlite3" "$OUT/backend/.pytest_cache"
+# Local-only files: the venv is OS-specific (the App installs requirements.txt itself).
+rm -rf "$OUT/backend/db.sqlite3" "$OUT/backend/.pytest_cache" "$OUT/backend/.venv" "$OUT/backend/venv"
 find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
 echo "Built $OUT"
