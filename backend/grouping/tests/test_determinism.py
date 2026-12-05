@@ -1,4 +1,4 @@
-"""Lane A: seeding and empty-history behaviour of group_round."""
+"""Seeding and empty-history behaviour of group_round."""
 
 from grouping import group_round
 

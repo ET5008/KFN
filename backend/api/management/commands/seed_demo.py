@@ -1,4 +1,4 @@
-"""Seed demo data. Owner: lane C.
+"""Seed demo data.
 
     python manage.py seed_demo           # adds 16 people and 3 confirmed rounds
     python manage.py seed_demo --reset   # wipes people and rounds first

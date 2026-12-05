@@ -1,6 +1,6 @@
-# KFN (K Furthest Neighbors): MVP spec for the hackathon build (3 hours, 4 people)
+# KFN (K Furthest Neighbors): product and design spec
 
-As of 2026-12-05. By Sapiens hackathon, SF. Builds on Ethan's pair-y v1 ([github.com/ET5008/pair-y](https://github.com/ET5008/pair-y)). Track: TBD (see open questions).
+Written 2026-12-05 for the first build. Builds on pair-y v1 ([github.com/ET5008/pair-y](https://github.com/ET5008/pair-y)).
 
 **One line:** KFN is k-nearest-neighbors turned around. Each round it splits a group into small groups of size k made of the people who know each other *least*, and it runs on Databricks.
 
@@ -14,7 +14,7 @@ As of 2026-12-05. By Sapiens hackathon, SF. Builds on Ethan's pair-y v1 ([github
 
 **Kept from v1:** Django + DRF, React + Vite, the roster page, Cytoscape graph and heatmap, and `w` derived from history and never stored. One solver now handles every k, including 2, so the blossom solver and the sit-out cost are no longer used (the code can stay in the repo).
 
-**Success check (proposed, not yet confirmed by Ethan):**
+**Success checks (all pass on the deployed App, Dec 5):**
 1. **Valid groups.** For every n from 1 to 60 and k from 2 to 6, the group sizes follow the rule in section 3 and everyone present is in exactly one group.
 2. **Close to the best answer.** For n = 3 to 9 and k = 2 to 4, on 200 random histories, the solver's cost equals the brute-force best on at least 95% of cases.
 3. **Spreads people out.** With 16 people and k = 3, nobody shares a group twice during the first 3 rounds [inferred to be feasible: 3 rounds use 54 of the 120 possible pairs].
@@ -30,7 +30,7 @@ As of 2026-12-05. By Sapiens hackathon, SF. Builds on Ethan's pair-y v1 ([github
 - **The gap:** random-grouping tools repeat combinations and forget history. Pairing tools (Donut and similar) mostly do pairs. [VERIFY: whether Donut supports groups and how it chooses them; I have not opened their docs.] KFN chooses groups to maximize how many new people each person meets, keeps track of that across rounds, and shows it on the graph.
 - **Pitch line:** "KNN finds the people most like you. KFN finds the ones you haven't met."
 
-## 2. Scope for 3 hours
+## 2. Scope
 
 **In:**
 - Roster (v1 page, unchanged)
@@ -40,7 +40,7 @@ As of 2026-12-05. By Sapiens hackathon, SF. Builds on Ethan's pair-y v1 ([github
 - The whole app on Databricks: one App runs Django and serves the built React app, and data is stored in Lakebase (Postgres)
 - `seed_demo` updated for groups
 
-**Later (not in this build):** fair rotation of who lands in the odd-sized group, stats line, drift detection from calendars, reason sentences, calendar invites, a Delta copy of history with a notebook chart, keeping v1 data (the MVP starts from a fresh database).
+**Later:** fair rotation of who lands in the odd-sized group, stats line, drift detection from calendars, reason sentences, calendar invites, a Delta copy of history with a notebook chart, keeping v1 data (the MVP starts from a fresh database).
 
 ## 3. How grouping works
 
@@ -69,7 +69,7 @@ Finding the exact best grouping for k ≥ 3 is NP-hard [VERIFY: clique partition
   4. Repeat from about 30 random starts (seeded) and keep the best. Fall back to fewer starts if n × starts gets slow.
 - `seed` works as in v1: "Regenerate" passes a new seed.
 
-**Interface (lane A, `backend/pairing/core.py`, still pure Python):**
+**Interface (`backend/grouping/core.py`, pure Python):**
 ```python
 group_sizes(n: int, k: int) -> list[int]
 derive_w(history) -> Counter                    # w keyed by frozenset pair
@@ -89,11 +89,11 @@ What the docs say (read Dec 5):
 - **One App** runs Django under gunicorn. Django also serves the built React files from `frontend/dist`, so the frontend and API share an origin and CORS goes away. [VERIFY: `app.yaml` `command` can start gunicorn, and the port to bind to, by deploying a hello-world app in the first 30 minutes.]
 - **Lakebase is the database.** It's Postgres, so the Django ORM, migrations and v1 models carry over. This replaces my earlier FastAPI idea, which would have meant rewriting the ORM layer.
 - **Token handling:** a small custom Django database backend (subclassing the PostgreSQL backend) sets the password to a fresh token in `get_connection_params()`. Set `CONN_MAX_AGE` to at most 30 minutes so no connection outlives its token.
-- **Local development** keeps SQLite (no `DATABASE_URL`), so lanes A, C and D never wait on Databricks.
+- **Local development** keeps SQLite (no `DATABASE_URL`), so development and tests never need Databricks.
 - **Backup:** v1's `render.yaml` still deploys to Render if Databricks deployment fails at the gate.
 - **The 24-hour stop:** redeploy the App on the morning of the demo, or it may be stopped on stage.
 
-## 5. Data model and API (lane C)
+## 5. Data model and API
 
 **Models:** `Person` (unchanged). `Round` gains `k` (int). New `Group` (`round`, `index`) and `GroupMember` (`group`, `person`, unique per round). `Pair` is removed. No data migration: the MVP starts from a fresh database.
 
@@ -106,30 +106,7 @@ What the docs say (read Dec 5):
 | GET | `/api/rounds/` | rounds with their groups, newest first |
 | GET | `/api/graph/` | edges where w > 0 (shared a group), `latest_round_groups` |
 
-## 6. Owner lanes
-
-| Lane | Owner | Builds | Done when |
-| --- | --- | --- | --- |
-| A. Grouping algorithm | TBD | `group_sizes`, `derive_w`, `group_round` with local search; brute-force tests for small n | Success checks 1, 2, 3 and 5 pass in pytest |
-| B. Databricks platform | TBD | Lakebase project and Postgres role for the App; `app.yaml`; custom DB backend with token refresh; Django serving `frontend/dist`; deploy script | Success check 4: data survives a redeploy |
-| C. Backend | TBD | Models, fresh migration, preview/confirm/rounds/graph changes, API tests, `seed_demo` for groups | API tests pass on SQLite and on Lakebase |
-| D. Frontend, demo, pitch | TBD (best: whoever pitches) | k selector, group cards, History for groups, graph and heatmap from group data; demo script and backup video | Full flow works locally by 1:30 and on the Databricks App by 2:00 |
-
-## 7. Hour-by-hour plan
-
-| Time | A: Algorithm | B: Databricks | C: Backend | D: Frontend |
-| --- | --- | --- | --- | --- |
-| 0:00 to 0:15 | All: read this spec, agree on sections 3 and 5, pick lanes, clone v1 and run its tests | | | |
-| 0:15 to 1:00 | `group_sizes` + tests; greedy start | Hello-world Django App deployed; Lakebase project created; App connects | Models + data migration | k selector and group cards against a mocked preview |
-| 1:00 to 1:30 | Swap improvement + restarts; brute-force tests | Token-refresh backend; Django serves `frontend/dist` | Preview/confirm with a stub `group_round` | History and graph from group data |
-| **1:30 checkpoint** | Local app: choose k, preview, confirm, see groups on the graph | | | |
-| 1:30 to 2:00 | Speed test at n = 50 | Deploy the real app; run migrations against Lakebase | `seed_demo` | Polish |
-| 2:00 to 2:15 | All: run success checks 1 to 5 on the deployed App | | | |
-| **2:15 gate** | All five pass (or Render backup is live for check 4) | | | |
-| 2:15 to 2:45 | If failed: fix only that. If passed: tune restarts | Redeploy check | Bug fixes | Demo script, backup video |
-| 2:45 to 3:00 | All: rehearse the live demo and 2-minute pitch | | | |
-
-## 8. Demo (2 minutes)
+## 6. Demo (2 minutes)
 
 1. "KNN finds your nearest neighbors. KFN finds your furthest."
 2. Open the App on Databricks with 16 seeded people. Set k = 3. Preview: groups of 3, 3, 3, 3, 4.
@@ -137,19 +114,12 @@ What the docs say (read Dec 5):
 4. Change k to 2 for a one-on-one round: same tool, same history.
 5. Close on why it matters: people meet those outside their usual circle without anyone planning it.
 
-## 9. Risks
+## 7. Risks
 
 | Risk | Mitigation |
 | --- | --- |
-| Django won't start as a Databricks App | Hello-world deploy in the first 30 minutes; Render backup |
+| Django won't start as a Databricks App | Render backup (see `databricks/README.md`) |
 | Lakebase tokens expire mid-demo | New token per connection; `CONN_MAX_AGE` ≤ 30 min; redeploy before the demo |
 | App stopped by the 24-hour limit | Redeploy the morning of the demo |
 | Local search misses the best grouping | Brute-force tests; more restarts; it's labeled as near-optimal, not optimal |
 | Looks like a plain grouping tool | Lead with the KFN framing and the graph filling in |
-
-## 10. Open questions
-
-- [ ] Is the success check right?
-- [ ] Track: Learning and Thinking (meeting people outside your circle exposes you to new ideas), or Diogenes (open)?
-- [ ] Who takes each lane, and when does the 3-hour window start?
-- [ ] Can the other three clone github.com/ET5008/pair-y?

@@ -1,4 +1,4 @@
-"""Bridge between the database and the pure grouping package. Owner: lane C."""
+"""Bridge between the database and the pure grouping package."""
 
 from __future__ import annotations
 

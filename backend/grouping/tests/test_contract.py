@@ -1,4 +1,4 @@
-"""Contract tests for lane A. These pass today and must keep passing."""
+"""Contract tests for the grouping package. These pass today and must keep passing."""
 
 import pytest
 

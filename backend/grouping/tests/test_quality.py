@@ -1,4 +1,4 @@
-"""Quality tests for lane A: success checks 2, 3 and 5.
+"""Quality tests for group_round: success checks 2, 3 and 5.
 """
 
 import random

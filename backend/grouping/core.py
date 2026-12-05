@@ -1,6 +1,6 @@
-"""KFN grouping core. Owner: lane A. Pure Python: never import Django here.
+"""KFN grouping core. Pure Python: never import Django here.
 
-Contract (SPEC.md section 3), fixed in the first 15 minutes; other lanes depend on it:
+Contract (SPEC.md section 3); the API depends on it:
 
     group_sizes(n, k) -> list[int]
     derive_w(history) -> Counter            # w keyed by frozenset({a, b})

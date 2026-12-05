@@ -1,4 +1,4 @@
-"""KFN data model. Owner: lane C (SPEC.md section 5).
+"""KFN data model. See SPEC.md section 5.
 
 w (times two people shared a group) is never stored. It is derived from confirmed
 GroupMember rows in services.py, as in pair-y v1.

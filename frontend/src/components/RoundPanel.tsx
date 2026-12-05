@@ -1,4 +1,4 @@
-// Round panel: choose k, preview, regenerate, confirm. Owner: lane D.
+// Round panel: choose k, preview, regenerate, confirm.
 import { useEffect, useState } from "react";
 import { api, type Preview } from "../api";
 

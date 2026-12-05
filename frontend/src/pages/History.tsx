@@ -1,4 +1,4 @@
-// Past rounds. Owner: lane D.
+// Past rounds.
 import { useEffect, useState } from "react";
 import { api, type RoundRecord } from "../api";
 

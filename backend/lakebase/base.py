@@ -1,4 +1,4 @@
-"""Django database backend for Databricks Lakebase. Owner: lane B.
+"""Django database backend for Databricks Lakebase.
 
 Lakebase is Postgres, but the password is a short-lived OAuth token (1 hour by default).
 This backend asks Databricks for a fresh token each time Django opens a connection.

@@ -1,4 +1,4 @@
-"""Exact solver for small n, used only by tests to judge group_round. Owner: lane A.
+"""Exact solver for small n, used only by tests to judge group_round.
 
 Enumerates every way to split people into groups with the given sizes. Fine up to n = 9.
 """

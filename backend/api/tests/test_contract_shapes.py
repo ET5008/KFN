@@ -1,6 +1,6 @@
-"""Lane C contract tests: real responses must have the same shape as contracts/*.json.
+"""Contract tests: real responses must have the same shape as contracts/*.json.
 
-Lane D's frontend is built against these shapes.
+The frontend is built against these shapes.
 """
 
 import json

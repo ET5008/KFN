@@ -1,5 +1,5 @@
-// Typed client for the KFN API. Owner: lane D.
-// Types mirror contracts/*.json (SPEC.md section 5). Change them only with lane C.
+// Typed client for the KFN API.
+// Types mirror contracts/*.json (SPEC.md section 5). Change both together.
 //
 // Mock mode: `VITE_MOCK=true npm run dev` answers every call from contracts/*.json, so the
 // frontend works without Django. Mutations in mock mode return the example and save nothing.

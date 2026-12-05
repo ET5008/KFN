@@ -1,4 +1,4 @@
-"""Request validation. Owner: lane C."""
+"""Request validation."""
 
 from __future__ import annotations
 
