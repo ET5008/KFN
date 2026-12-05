@@ -9,29 +9,17 @@ Status:
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from grouping import group_cost, group_round
+from django.db.models import Prefetch
 
-from .models import Person
+from .models import Group, GroupMember, Person, Round
 from .serializers import ConfirmSerializer, PersonSerializer, PreviewSerializer
-from .services import w_from_db
-
-CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
-
-
-def _contract(name: str):
-    return json.loads((CONTRACTS / name).read_text())
-
-
-def _stub(name: str, status_code: int = status.HTTP_200_OK) -> Response:
-    return Response(_contract(name), status=status_code, headers={"X-KFN-Stub": name})
+from .services import save_round, w_from_db
 
 
 class PersonViewSet(viewsets.ModelViewSet):
@@ -42,6 +30,28 @@ class PersonViewSet(viewsets.ModelViewSet):
 
 def _person(p: Person) -> dict:
     return {"id": p.id, "name": p.name}
+
+
+def _round(rnd: Round) -> dict:
+    groups = []
+    for group in rnd.groups.all():
+        members = [_person(member.person) for member in group.members.all()]
+        groups.append(members)
+    return {
+        "id": rnd.id,
+        "created_at": rnd.created_at,
+        "k": rnd.k,
+        "groups": groups,
+    }
+
+
+def _prefetched_rounds(query):
+    member_queryset = GroupMember.objects.select_related("person").order_by("id")
+    return query.prefetch_related(
+        Prefetch("groups", queryset=Group.objects.prefetch_related(
+            Prefetch("members", queryset=member_queryset)
+        ).order_by("index"))
+    )
 
 
 @api_view(["POST"])
@@ -67,19 +77,55 @@ def preview_round(request: Request) -> Response:
 def confirm_round(request: Request) -> Response:
     ser = ConfirmSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
-    # TODO(lane C): in one transaction create Round(k), a Group per list (index = position)
-    # and GroupMember rows; return the saved round in the shape of contracts/round.json.
-    return _stub("round.json", status.HTTP_201_CREATED)
+    saved = save_round(ser.validated_data["k"], ser.validated_data["groups"])
+    return Response(_round(saved), status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
 def list_rounds(request: Request) -> Response:
-    # TODO(lane C): confirmed rounds, newest first, shape of contracts/rounds.json.
-    return _stub("rounds.json")
+    rounds = _prefetched_rounds(
+        Round.objects.filter(confirmed=True).order_by("-created_at", "-id")
+    )
+    return Response([_round(rnd) for rnd in rounds])
 
 
 @api_view(["GET"])
 def graph(request: Request) -> Response:
-    # TODO(lane C): nodes (active people + anyone in an edge), edges with w > 0 from
-    # w_from_db(), latest_round_groups, latest_round_id. Shape of contracts/graph.json.
-    return _stub("graph.json")
+    w = w_from_db()
+    edges = []
+    edge_people = set()
+    for pair, value in sorted(w.items(), key=lambda item: tuple(sorted(item[0]))):
+        if value <= 0:
+            continue
+        a, b = sorted(pair)
+        if a >= b:
+            continue
+        edge_people.update((a, b))
+        edges.append({"a": a, "b": b, "w": value})
+
+    people = Person.objects.filter(active=True).values_list("id", flat=True)
+    node_ids = set(people) | edge_people
+    nodes = [
+        _person(person) | {"active": person.active}
+        for person in Person.objects.filter(id__in=node_ids).order_by("id")
+    ]
+
+    latest = (
+        _prefetched_rounds(Round.objects.filter(confirmed=True).order_by("-created_at", "-id"))
+        .first()
+    )
+    latest_groups = []
+    latest_id = None
+    if latest:
+        latest_id = latest.id
+        latest_groups = [
+            [member.person_id for member in group.members.all()]
+            for group in latest.groups.all()
+        ]
+
+    return Response({
+        "nodes": nodes,
+        "edges": edges,
+        "latest_round_groups": latest_groups,
+        "latest_round_id": latest_id,
+    })

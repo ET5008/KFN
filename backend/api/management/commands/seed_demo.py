@@ -10,7 +10,9 @@ grouping.group_round, once confirm is implemented (demo step 3 in SPEC.md sectio
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from grouping import group_round
 from api.models import Person, Round
+from api.services import save_round, w_from_db
 
 NAMES = [
     "Ana", "Ben", "Cai", "Dev", "Eli", "Fay", "Gus", "Hana",
@@ -31,5 +33,9 @@ class Command(BaseCommand):
             Person.objects.all().delete()
         elif Person.objects.exists():
             raise CommandError("Database already has people; rerun with --reset to replace them.")
-        Person.objects.bulk_create(Person(name=n) for n in NAMES)
-        self.stdout.write(self.style.SUCCESS(f"Seeded {len(NAMES)} people."))
+        people = Person.objects.bulk_create(Person(name=n) for n in NAMES)
+        for seed in range(3):
+            person_ids = [person.id for person in people]
+            result = group_round(person_ids, w_from_db(), k=3, seed=seed)
+            save_round(3, result.groups)
+        self.stdout.write(self.style.SUCCESS(f"Seeded {len(NAMES)} people and 3 rounds."))

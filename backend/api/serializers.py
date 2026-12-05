@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from grouping import group_sizes
+
 from .models import Person
 
 
@@ -56,6 +58,16 @@ class ConfirmSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs: dict) -> dict:
-        # TODO(lane C): reject unless the groups split the people and follow
-        # grouping.group_sizes(n, k) (compare sorted sizes). Then check active_people().
+        k = attrs["k"]
+        groups = attrs["groups"]
+        ids = [person_id for group in groups for person_id in group]
+        _unique_ids(ids)
+
+        people = active_people(set(ids))
+        if sorted(map(len, groups)) != sorted(group_sizes(len(ids), k)):
+            raise serializers.ValidationError(
+                "Groups do not match the required group sizes."
+            )
+
+        attrs["people"] = people
         return attrs

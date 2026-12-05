@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections import Counter
 
 from grouping import derive_w
+from django.db import transaction
 
-from .models import GroupMember
+from .models import Group, GroupMember, Round
 
 
 def history_from_db() -> list[dict]:
@@ -22,3 +23,16 @@ def history_from_db() -> list[dict]:
 
 def w_from_db() -> Counter:
     return derive_w(history_from_db())
+
+
+@transaction.atomic
+def save_round(k: int, groups: list[list[int]]) -> Round:
+    """Persist a confirmed round and its groups in one transaction."""
+    round_obj = Round.objects.create(k=k, confirmed=True)
+    for index, person_ids in enumerate(groups):
+        group = Group.objects.create(round=round_obj, index=index)
+        GroupMember.objects.bulk_create(
+            GroupMember(group=group, round=round_obj, person_id=person_id)
+            for person_id in person_ids
+        )
+    return round_obj

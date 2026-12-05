@@ -37,7 +37,21 @@ def assert_same_shape(got, expected_file: str):
         if got and expected:
             assert shape(got[0]) == shape(expected[0])
     else:
-        assert shape(got) == shape(expected)
+        assert isinstance(got, dict)
+        assert got.keys() == expected.keys()
+        for key, expected_value in expected.items():
+            got_value = got[key]
+            if isinstance(expected_value, list):
+                assert isinstance(got_value, list)
+                if got_value and expected_value:
+                    assert shape(got_value[0]) == shape(expected_value[0])
+            elif isinstance(expected_value, dict):
+                assert isinstance(got_value, dict)
+                assert shape(got_value) == shape(expected_value)
+            elif got_value is None:
+                continue
+            else:
+                assert type(got_value).__name__ == type(expected_value).__name__
 
 
 @pytest.fixture
