@@ -1,0 +1,16 @@
+# Lane B status
+- Incomplete: read the lane brief, SPEC sections 3/5, and existing platform files.
+- No application code changed; no workspace deployment was possible.
+- Starting check: `sh databricks/build_app.sh`.
+- Result: `sh: tsc: command not found` (exit 127); frontend dependencies are missing.
+- Databricks CLI is not installed or not on PATH in this environment.
+- Stopped at task 1 per the brief's missing-prerequisites rule.
+- Human next: install the Databricks CLI and authenticate to the Free Edition workspace.
+- Human next: create/identify the App and Lakebase project in that workspace.
+- Needed: workspace URL/profile, App name, and App service-principal client ID.
+- Needed: Lakebase host and endpoint resource name (`projects/.../branches/.../endpoints/...`).
+- Next: deploy hello world; verify the port variable and hostname before changing production config.
+- Then configure the App secret/DB values and create/grant the Lakebase OAuth role.
+- Install frontend dependencies, build/upload/deploy KFN, and run backend SQLite tests.
+- Verify `/api/people/` uses Lakebase and records survive a redeploy.
+- No cross-lane source changes requested; no live deployment or persistence checks passed.
