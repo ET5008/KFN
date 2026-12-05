@@ -1,21 +1,15 @@
-"""KFN API. Owner: lane C. Contract: SPEC.md section 5 and contracts/*.json.
-
-Status:
-- people: done (same as pair-y v1).
-- preview: done; wired to grouping.group_round (a placeholder until lane A lands).
-- confirm, rounds, graph: STUBS that return the example JSON from contracts/ so lane D can
-  build against the real server. Lane C replaces each body; keep the response shape.
-"""
+"""KFN API. Owner: lane C. Contract: SPEC.md section 5 and contracts/*.json."""
 
 from __future__ import annotations
 
+from django.db import transaction
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from grouping import group_cost, group_round
-from django.db.models import Prefetch
 
 from .models import Group, GroupMember, Person, Round
 from .serializers import ConfirmSerializer, PersonSerializer, PreviewSerializer
@@ -33,24 +27,26 @@ def _person(p: Person) -> dict:
 
 
 def _round(rnd: Round) -> dict:
-    groups = []
-    for group in rnd.groups.all():
-        members = [_person(member.person) for member in group.members.all()]
-        groups.append(members)
     return {
         "id": rnd.id,
         "created_at": rnd.created_at,
         "k": rnd.k,
-        "groups": groups,
+        "groups": [
+            [_person(member.person) for member in group.members.all()]
+            for group in rnd.groups.all()
+        ],
     }
 
 
-def _prefetched_rounds(query):
-    member_queryset = GroupMember.objects.select_related("person").order_by("id")
-    return query.prefetch_related(
-        Prefetch("groups", queryset=Group.objects.prefetch_related(
-            Prefetch("members", queryset=member_queryset)
-        ).order_by("index"))
+def _round_groups(*, include_people: bool) -> Prefetch:
+    members = GroupMember.objects.order_by("id")
+    if include_people:
+        members = members.select_related("person")
+    return Prefetch(
+        "groups",
+        queryset=Group.objects.order_by("index").prefetch_related(
+            Prefetch("members", queryset=members)
+        ),
     )
 
 
@@ -74,17 +70,19 @@ def preview_round(request: Request) -> Response:
 
 
 @api_view(["POST"])
+@transaction.atomic
 def confirm_round(request: Request) -> Response:
     ser = ConfirmSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     saved = save_round(ser.validated_data["k"], ser.validated_data["groups"])
+    prefetch_related_objects([saved], _round_groups(include_people=True))
     return Response(_round(saved), status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
 def list_rounds(request: Request) -> Response:
-    rounds = _prefetched_rounds(
-        Round.objects.filter(confirmed=True).order_by("-created_at", "-id")
+    rounds = Round.objects.filter(confirmed=True).prefetch_related(
+        _round_groups(include_people=True)
     )
     return Response([_round(rnd) for rnd in rounds])
 
@@ -94,24 +92,23 @@ def graph(request: Request) -> Response:
     w = w_from_db()
     edges = []
     edge_people = set()
-    for pair, value in sorted(w.items(), key=lambda item: tuple(sorted(item[0]))):
+    for pair, value in w.items():
         if value <= 0:
             continue
         a, b = sorted(pair)
-        if a >= b:
-            continue
         edge_people.update((a, b))
         edges.append({"a": a, "b": b, "w": value})
+    edges.sort(key=lambda edge: (edge["a"], edge["b"]))
 
-    people = Person.objects.filter(active=True).values_list("id", flat=True)
-    node_ids = set(people) | edge_people
+    people = Person.objects.filter(Q(active=True) | Q(pk__in=edge_people)).order_by("id")
     nodes = [
         _person(person) | {"active": person.active}
-        for person in Person.objects.filter(id__in=node_ids).order_by("id")
+        for person in people
     ]
 
     latest = (
-        _prefetched_rounds(Round.objects.filter(confirmed=True).order_by("-created_at", "-id"))
+        Round.objects.filter(confirmed=True)
+        .prefetch_related(_round_groups(include_people=False))
         .first()
     )
     latest_groups = []

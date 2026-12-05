@@ -1,7 +1,6 @@
 """Lane C contract tests: real responses must have the same shape as contracts/*.json.
 
-These pass today against the stubs. Keep them passing as you replace each stub; lane D's
-frontend is built against these shapes.
+Lane D's frontend is built against these shapes.
 """
 
 import json
@@ -99,8 +98,3 @@ def test_graph(client, db):
     res = client.get("/api/graph/")
     assert res.status_code == 200
     assert_same_shape(res.json(), "graph.json")
-
-
-# TODO(lane C): behaviour tests once the stubs are replaced, for example:
-# confirm saves a round and rounds/ lists it; confirm rejects bad group sizes, duplicates,
-# unknown or inactive people; preview after a confirmed round avoids repeats; graph w counts.
