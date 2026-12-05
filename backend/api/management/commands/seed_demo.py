@@ -1,10 +1,7 @@
 """Seed demo data. Owner: lane C.
 
-    python manage.py seed_demo           # refuses if the DB already has people
+    python manage.py seed_demo           # adds 16 people and 3 confirmed rounds
     python manage.py seed_demo --reset   # wipes people and rounds first
-
-Today it adds 16 people. TODO(lane C): also confirm 3 rounds with k = 3 chosen by
-grouping.group_round, once confirm is implemented (demo step 3 in SPEC.md section 8).
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -21,7 +18,7 @@ NAMES = [
 
 
 class Command(BaseCommand):
-    help = "Seed 16 demo people."
+    help = "Seed 16 demo people and 3 confirmed rounds with k = 3."
 
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="Delete all people and rounds first.")
@@ -33,9 +30,10 @@ class Command(BaseCommand):
             Person.objects.all().delete()
         elif Person.objects.exists():
             raise CommandError("Database already has people; rerun with --reset to replace them.")
-        people = Person.objects.bulk_create(Person(name=n) for n in NAMES)
+        people = Person.objects.bulk_create(Person(name=name) for name in NAMES)
+        person_ids = [person.id for person in people]
+        k = 3
         for seed in range(3):
-            person_ids = [person.id for person in people]
-            result = group_round(person_ids, w_from_db(), k=3, seed=seed)
-            save_round(3, result.groups)
+            result = group_round(person_ids, w_from_db(), k=k, seed=seed)
+            save_round(k, result.groups)
         self.stdout.write(self.style.SUCCESS(f"Seeded {len(NAMES)} people and 3 rounds."))

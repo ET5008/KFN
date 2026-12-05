@@ -9,6 +9,10 @@ from grouping import group_sizes
 from .models import Person
 
 
+# Round.k is a PositiveSmallIntegerField on every supported database.
+MAX_ROUND_K = 32_767
+
+
 class PersonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Person
@@ -28,8 +32,11 @@ def _unique_ids(ids: list[int]) -> list[int]:
     return ids
 
 
-def active_people(ids: set[int]) -> dict[int, Person]:
-    people = {p.id: p for p in Person.objects.filter(id__in=ids)}
+def active_people(ids: set[int], *, lock: bool = False) -> dict[int, Person]:
+    roster = Person.objects.filter(pk__in=ids)
+    if lock:
+        roster = roster.order_by("pk").select_for_update()
+    people = {person.id: person for person in roster}
     missing = sorted(ids - people.keys())
     if missing:
         raise serializers.ValidationError(f"Unknown person id(s): {missing}")
@@ -41,7 +48,7 @@ def active_people(ids: set[int]) -> dict[int, Person]:
 
 class PreviewSerializer(serializers.Serializer):
     present_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=True)
-    k = serializers.IntegerField(min_value=2)
+    k = serializers.IntegerField(min_value=2, max_value=MAX_ROUND_K)
     seed = serializers.IntegerField(required=False, allow_null=True)
 
     def validate_present_ids(self, value: list[int]) -> list[int]:
@@ -51,23 +58,21 @@ class PreviewSerializer(serializers.Serializer):
 
 
 class ConfirmSerializer(serializers.Serializer):
-    k = serializers.IntegerField(min_value=2)
+    k = serializers.IntegerField(min_value=2, max_value=MAX_ROUND_K)
     groups = serializers.ListField(
         child=serializers.ListField(child=serializers.IntegerField(), allow_empty=False),
         allow_empty=False,
     )
 
     def validate(self, attrs: dict) -> dict:
-        k = attrs["k"]
         groups = attrs["groups"]
         ids = [person_id for group in groups for person_id in group]
         _unique_ids(ids)
 
-        people = active_people(set(ids))
-        if sorted(map(len, groups)) != sorted(group_sizes(len(ids), k)):
+        if sorted(map(len, groups)) != sorted(group_sizes(len(ids), attrs["k"])):
             raise serializers.ValidationError(
                 "Groups do not match the required group sizes."
             )
 
-        attrs["people"] = people
+        active_people(set(ids), lock=True)
         return attrs
