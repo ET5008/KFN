@@ -1,13 +1,8 @@
 """Quality tests for lane A: success checks 2, 3 and 5.
-
-Marked xfail while group_round is the placeholder. Lane A: delete each xfail marker once
-that test passes.
 """
 
 import random
 import time
-
-import pytest
 
 from grouping import derive_w, group_round
 from grouping.bruteforce import best_cost
@@ -23,7 +18,6 @@ def _random_history(rng: random.Random, n: int) -> list[dict]:
     return rounds
 
 
-@pytest.mark.xfail(reason="TODO(lane A): replace placeholder group_round", strict=False)
 def test_success_check_2_matches_brute_force_95_percent():
     rng = random.Random(2026)
     hits = total = 0
@@ -39,7 +33,6 @@ def test_success_check_2_matches_brute_force_95_percent():
     assert hits / total >= 0.95
 
 
-@pytest.mark.xfail(reason="TODO(lane A): replace placeholder group_round", strict=False)
 def test_success_check_3_no_repeats_in_first_3_rounds():
     history: list[dict] = []
     for r in range(3):
