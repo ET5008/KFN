@@ -17,9 +17,9 @@ describe("Roster page", () => {
     stubApi({ "/people/": people });
     renderAt("/");
     expect(await screen.findByText("Ana")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "kfn" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "KFN" })).toBeInTheDocument();
     expect(
-      screen.getByText("knn finds the people most like you. kfn finds the ones you haven't met."),
+      screen.getByText("KNN finds the people most like you. KFN finds the ones you haven't met."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Ana present")).toBeInTheDocument();
     expect(screen.queryByLabelText("Old present")).not.toBeInTheDocument();

@@ -10,7 +10,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">kfn</span>
+        <span className="brand">KFN</span>
         <nav>
           <NavLink to="/" end>
             roster &amp; round

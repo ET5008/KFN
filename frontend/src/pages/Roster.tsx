@@ -151,8 +151,8 @@ export default function RosterPage() {
   return (
     <div className="roster-layout">
       <section className="card">
-        <h1>kfn</h1>
-        <p className="pitch">knn finds the people most like you. kfn finds the ones you haven't met.</p>
+        <h1>KFN</h1>
+        <p className="pitch">KNN finds the people most like you. KFN finds the ones you haven't met.</p>
         <h2>roster</h2>
         <form onSubmit={add} className="inline-form">
           <input

@@ -77,10 +77,10 @@ h3 { font-size: 1rem; }
   background: var(--accent);
   color: #f6f1dc;
   font-family: "Baskerville", Georgia, serif;
-  font-size: 1.3rem;
+  font-size: 1.05rem;
   font-style: italic;
   font-weight: 700;
-  letter-spacing: -0.08em;
+  letter-spacing: -0.04em;
   box-shadow: 2px 3px 0 rgb(38 64 38 / 13%);
   transform: rotate(-5deg);
 }
