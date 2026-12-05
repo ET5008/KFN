@@ -17,6 +17,8 @@ changed only after the owners agree.
 | D. Frontend, demo, pitch | TBD | `frontend/` | `VITE_MOCK=true npm run dev` (no backend) |
 | Shared, change by agreement | all | `contracts/`, `SPEC.md`, this README | |
 
+**Using an agent for a lane?** Paste the kickoff prompt from [lanes/README.md](lanes/README.md). Shared agent rules: [CLAUDE.md](CLAUDE.md) (same as `AGENTS.md`).
+
 ## The seams between lanes
 
 ```
