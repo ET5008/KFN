@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the folder that gets uploaded as the Databricks App. Owner: lane B.
+# Builds the folder that gets uploaded as the Databricks App.
 # Run from the repo root:  sh databricks/build_app.sh
 # Result: build/app/ with app.yaml, start.sh, requirements.txt, backend/, contracts/, frontend/dist/
 set -e
