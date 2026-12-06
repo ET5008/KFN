@@ -24,7 +24,8 @@ export default function RoundPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [nextRound, setNextRound] = useState<number | null>(null);
+  // Raw text while the k field is being typed in; null shows k itself.
+  const [kDraft, setKDraft] = useState<string | null>(null);
   const [arrangement, setArrangement] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
@@ -42,20 +43,16 @@ export default function RoundPanel({
         .getElementById("attendance")
         ?.scrollIntoView?.({ block: "start" });
   }, [editingAttendance]);
-  useEffect(() => {
-    // Optional editorial metadata; an unavailable history must not block grouping.
-    let cancelled = false;
-    api
-      .listRounds()
-      .then((rounds) => {
-        if (!cancelled)
-          setNextRound(Math.max(0, ...rounds.map((round) => round.id)) + 1);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const maxK = Math.min(10, presentIds.length || 10);
+  // Commit typed values only when they are valid, so the field can be cleared and
+  // multi-digit sizes typed; an invalid draft reverts to k on blur.
+  const typeK = (raw: string) => {
+    setKDraft(raw);
+    const value = Number(raw);
+    if (raw !== "" && Number.isInteger(value) && value >= 2 && value <= maxK)
+      setK(value);
+  };
+  const kDraftInvalid = kDraft !== null && String(k) !== kDraft;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -72,6 +69,7 @@ export default function RoundPanel({
 
   const generate = (seed?: number) =>
     run(async () => {
+      setKDraft(null);
       setPreviewState({ key, value: await api.preview(presentIds, k, seed) });
       setArrangement((value) => value + 1);
       if (editingAttendance) navigate("/", { replace: true });
@@ -85,7 +83,6 @@ export default function RoundPanel({
         preview.groups.map((group) => group.members.map((member) => member.id)),
       );
       setPreviewState(null);
-      setNextRound(saved.id + 1);
       setMessage(
         `Round #${saved.id} confirmed with ${saved.groups.length} group(s).`,
       );
@@ -114,9 +111,6 @@ export default function RoundPanel({
             new conversations.
           </h1>
           <p className="round-meta eyebrow">
-            {nextRound !== null && (
-              <>Round {String(nextRound).padStart(2, "0")} / </>
-            )}
             {presentIds.length} people / <span className="math-label">k</span> ={" "}
             {k}
           </p>
@@ -170,6 +164,9 @@ export default function RoundPanel({
             <p className="muted attendance-hint">
               {presentIds.length} present
               {presentIds.length < 2 && ". Mark at least 2 people present"}
+              {presentIds.length >= 2 &&
+                k > presentIds.length &&
+                `. Groups of ${k} need at least ${k} people present. Pick a smaller size`}
             </p>
             <div className="size-controls">
               {[2, 3, 4, 5, 6].map((size) => (
@@ -180,7 +177,10 @@ export default function RoundPanel({
                   aria-label={`Groups of ${size}`}
                   aria-pressed={k === size}
                   disabled={busy || size > presentIds.length}
-                  onClick={() => setK(size)}
+                  onClick={() => {
+                    setK(size);
+                    setKDraft(null);
+                  }}
                 >
                   {size}
                 </button>
@@ -190,22 +190,13 @@ export default function RoundPanel({
                 <input
                   type="number"
                   min={2}
-                  max={Math.min(10, presentIds.length || 10)}
-                  value={k}
+                  max={maxK}
+                  value={kDraft ?? k}
                   disabled={busy}
                   aria-label="Group size k"
-                  onChange={(event) =>
-                    setK(
-                      Math.max(
-                        2,
-                        Math.min(
-                          10,
-                          presentIds.length || 10,
-                          Number(event.target.value) || 2,
-                        ),
-                      ),
-                    )
-                  }
+                  aria-invalid={kDraftInvalid || undefined}
+                  onChange={(event) => typeK(event.target.value)}
+                  onBlur={() => setKDraft(null)}
                 />
               </label>
             </div>
@@ -255,7 +246,6 @@ export default function RoundPanel({
                 className="group-card"
                 key={`${arrangement}-${index}`}
                 style={{ "--group-index": index } as CSSProperties}
-                tabIndex={0}
                 aria-label={`Group ${index + 1}: ${group.members.map((member) => member.name).join(", ")}`}
               >
                 <h3 className="sr-only">Group {index + 1}</h3>

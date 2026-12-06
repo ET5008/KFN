@@ -126,4 +126,42 @@ describe("Café workflow", () => {
         screen.getByText(person.name, { exact: true }),
       ).toBeInTheDocument();
   });
+
+  it("lets the group size field be cleared and a two-digit size typed", async () => {
+    // Ten people present so k = 10 is allowed.
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      ...people[0],
+      id: 100 + i,
+      name: `P${i}`,
+    }));
+    stubApi({ "/people/": many, "/rounds/": rounds });
+    localStorage.setItem("kfn.present", JSON.stringify(many.map((p) => p.id)));
+    localStorage.setItem("kfn.k", "3");
+    renderRoster();
+    await screen.findByText("10 of 10 present");
+    const kInput = screen.getByLabelText("Group size k");
+    fireEvent.change(kInput, { target: { value: "" } });
+    expect(kInput).toHaveValue(null);
+    fireEvent.change(kInput, { target: { value: "1" } });
+    expect(kInput).toHaveValue(1);
+    expect(localStorage.getItem("kfn.k")).toBe("3");
+    fireEvent.change(kInput, { target: { value: "10" } });
+    expect(kInput).toHaveValue(10);
+    expect(localStorage.getItem("kfn.k")).toBe("10");
+    fireEvent.change(kInput, { target: { value: "1" } });
+    fireEvent.blur(kInput);
+    expect(kInput).toHaveValue(10);
+  });
+
+  it("explains why Generate is disabled when the saved size exceeds attendance", async () => {
+    stubApi({ "/people/": people, "/rounds/": rounds });
+    localStorage.setItem("kfn.present", "[1,2,3,4]");
+    localStorage.setItem("kfn.k", "6");
+    renderRoster();
+    await screen.findByText("4 of 7 present");
+    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
+    expect(
+      screen.getByText(/Groups of 6 need at least 6 people present/),
+    ).toBeInTheDocument();
+  });
 });
