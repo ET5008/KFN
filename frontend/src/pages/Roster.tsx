@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { api, type Person } from "../api";
 import RoundPanel from "../components/RoundPanel";
+import { InkPerson } from "../components/CafeArt";
 
 const PRESENT_KEY = "kfn.present";
 
@@ -48,10 +55,13 @@ function PersonRow({
   };
 
   return (
-    <li className={person.active ? "person" : "person inactive"}>
+    <li
+      className={`person${!person.active ? " inactive" : ""}${present ? " is-present" : ""}`}
+    >
       {person.active ? (
         <label className="present">
           <input
+            id={`present-${person.id}`}
             type="checkbox"
             checked={present}
             onChange={onTogglePresent}
@@ -61,10 +71,16 @@ function PersonRow({
       ) : (
         <span className="present" />
       )}
+      <InkPerson />
       {editing ? (
         <form onSubmit={save} className="inline-form">
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="new name" autoFocus />
-          <button type="submit">save</button>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-label="New name"
+            autoFocus
+          />
+          <button type="submit">Save</button>
           <button
             type="button"
             onClick={() => {
@@ -75,16 +91,28 @@ function PersonRow({
             Cancel
           </button>
         </form>
+      ) : person.active ? (
+        <label className="name" htmlFor={`present-${person.id}`}>
+          {person.name}
+        </label>
       ) : (
         <span className="name">{person.name}</span>
       )}
       {!editing && (
         <span className="actions">
-          <button type="button" onClick={() => setEditing(true)}>
-            rename
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label={`Rename ${person.name}`}
+          >
+            Rename
           </button>
-          <button type="button" onClick={toggleActive}>
-            {person.active ? "deactivate" : "reactivate"}
+          <button
+            type="button"
+            onClick={toggleActive}
+            aria-label={`${person.active ? "Deactivate" : "Reactivate"} ${person.name}`}
+          >
+            {person.active ? "Deactivate" : "Reactivate"}
           </button>
         </span>
       )}
@@ -122,7 +150,10 @@ export default function RosterPage() {
   const active = useMemo(() => people.filter((p) => p.active), [people]);
   const inactive = useMemo(() => people.filter((p) => !p.active), [people]);
   // Only active people who are checked count as present.
-  const presentIds = useMemo(() => active.filter((p) => present.has(p.id)).map((p) => p.id), [active, present]);
+  const presentIds = useMemo(
+    () => active.filter((p) => present.has(p.id)).map((p) => p.id),
+    [active, present],
+  );
 
   const togglePresent = (id: number) =>
     setPresent((prev) => {
@@ -137,7 +168,9 @@ export default function RosterPage() {
     if (!newName.trim()) return;
     try {
       const p = await api.addPerson(newName);
-      setPeople((prev) => [...prev, p].sort((x, y) => x.name.localeCompare(y.name)));
+      setPeople((prev) =>
+        [...prev, p].sort((x, y) => x.name.localeCompare(y.name)),
+      );
       setPresent((prev) => new Set(prev).add(p.id));
       setNewName("");
       setError(null);
@@ -146,75 +179,112 @@ export default function RosterPage() {
     }
   };
 
-  const replace = (p: Person) => setPeople((prev) => prev.map((x) => (x.id === p.id ? p : x)));
+  const replace = (p: Person) =>
+    setPeople((prev) => prev.map((x) => (x.id === p.id ? p : x)));
 
   return (
-    <div className="roster-layout">
-      <section className="card">
-        <h1>KFN</h1>
-        <p className="pitch">KNN finds the people most like you. KFN finds the ones you haven't met.</p>
-        <h2>roster</h2>
-        <form onSubmit={add} className="inline-form">
-          <input
-            placeholder="new person's name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            aria-label="new person's name"
-          />
-          <button type="submit" disabled={!newName.trim()}>
-            Add
-          </button>
-        </form>
-        {error && <p className="error" role="alert">{error}</p>}
-        {loading ? (
-          <p>loading…</p>
-        ) : (
-          <>
-            <div className="toolbar">
-              <span>
-                {presentIds.length} of {active.length} present
-              </span>
-              <button type="button" onClick={() => setPresent(new Set(active.map((p) => p.id)))}>
-                all present
-              </button>
-              <button type="button" onClick={() => setPresent(new Set())}>
-                none present
-              </button>
+    <RoundPanel
+      presentIds={presentIds}
+      attendance={
+        <section
+          className="attendance-panel"
+          id="attendance"
+          aria-labelledby="attendance-heading"
+        >
+          <h2 className="sr-only">KFN</h2>
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">01 / The guest list</span>
+              <h2 id="attendance-heading">Who's joining us?</h2>
             </div>
-            {active.length === 0 && !error && <p className="muted">no people yet. add people above.</p>}
-            <ul className="people">
-              {active.map((p) => (
-                <PersonRow
-                  key={p.id}
-                  person={p}
-                  present={present.has(p.id)}
-                  onTogglePresent={() => togglePresent(p.id)}
-                  onSaved={replace}
-                  onError={setError}
-                />
-              ))}
-            </ul>
-            {inactive.length > 0 && (
-              <details open={showInactive} onToggle={(e) => setShowInactive(e.currentTarget.open)}>
-                <summary>deactivated ({inactive.length})</summary>
-                <ul className="people">
-                  {inactive.map((p) => (
-                    <PersonRow
-                      key={p.id}
-                      person={p}
-                      present={false}
-                      onTogglePresent={() => undefined}
-                      onSaved={replace}
-                      onError={setError}
-                    />
-                  ))}
-                </ul>
-              </details>
-            )}
-          </>
-        )}
-      </section>
-      <RoundPanel presentIds={presentIds} />
-    </div>
+            <p className="handwritten">Good company starts here.</p>
+          </div>
+          <p className="pitch">
+            KNN finds the people most like you. KFN finds the ones you haven't
+            met.
+          </p>
+          <form onSubmit={add} className="inline-form add-person-form">
+            <input
+              placeholder="A new face at the table…"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              aria-label="New person's name"
+            />
+            <button
+              type="submit"
+              className="secondary"
+              disabled={!newName.trim()}
+            >
+              Add
+            </button>
+          </form>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {loading ? (
+            <p className="loading-state">Loading…</p>
+          ) : (
+            <>
+              <div className="toolbar">
+                <span className="attendance-count">
+                  {presentIds.length} of {active.length} present
+                </span>
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => setPresent(new Set(active.map((p) => p.id)))}
+                >
+                  All present
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => setPresent(new Set())}
+                >
+                  None present
+                </button>
+              </div>
+              {active.length === 0 && !error && (
+                <p className="muted">No people yet. Add people above.</p>
+              )}
+              <ul className="people">
+                {active.map((p) => (
+                  <PersonRow
+                    key={p.id}
+                    person={p}
+                    present={present.has(p.id)}
+                    onTogglePresent={() => togglePresent(p.id)}
+                    onSaved={replace}
+                    onError={setError}
+                  />
+                ))}
+              </ul>
+              {inactive.length > 0 && (
+                <details
+                  open={showInactive}
+                  onToggle={(e) => setShowInactive(e.currentTarget.open)}
+                >
+                  <summary>Deactivated ({inactive.length})</summary>
+                  <ul className="people">
+                    {inactive.map((p) => (
+                      <PersonRow
+                        key={p.id}
+                        person={p}
+                        present={false}
+                        onTogglePresent={() => undefined}
+                        onSaved={replace}
+                        onError={setError}
+                      />
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </>
+          )}
+        </section>
+      }
+    />
   );
 }

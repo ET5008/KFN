@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import RosterPage from "./pages/Roster";
 import HistoryPage from "./pages/History";
 
@@ -7,28 +7,57 @@ import HistoryPage from "./pages/History";
 const VisualizerPage = lazy(() => import("./pages/Visualizer"));
 
 export default function App() {
+  const location = useLocation();
   return (
     <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <header className="topbar">
-        <span className="brand">KFN</span>
-        <nav>
-          <NavLink to="/" end>
-            roster &amp; round
+        <Link className="brand" to="/" aria-label="KFN home">
+          kfn.
+        </Link>
+        <nav aria-label="Main navigation">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              isActive && !location.hash ? "active" : ""
+            }
+          >
+            This round
           </NavLink>
-          <NavLink to="/history">history</NavLink>
-          <NavLink to="/visualize">visualizer</NavLink>
+          <Link
+            to="/#attendance"
+            className={
+              location.pathname === "/" && location.hash === "#attendance"
+                ? "active"
+                : ""
+            }
+          >
+            Roster
+          </Link>
+          <NavLink to="/history">History</NavLink>
+          <NavLink to="/visualize" aria-label="Visualizer">
+            Connections
+          </NavLink>
         </nav>
+        <span className="brand-caption">K furthest neighbors</span>
       </header>
-      <main>
-        <Suspense fallback={<p>loading…</p>}>
+      <main id="main" tabIndex={-1}>
+        <Suspense fallback={<p className="loading-state">Loading…</p>}>
           <Routes>
             <Route path="/" element={<RosterPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/visualize" element={<VisualizerPage />} />
-            <Route path="*" element={<p>page not found.</p>} />
+            <Route path="*" element={<p>Page not found.</p>} />
           </Routes>
         </Suspense>
       </main>
+      <footer className="site-footer">
+        <span className="handwritten">A little further, a little closer.</span>
+        <span className="eyebrow">KFN / Meet someone new</span>
+      </footer>
     </div>
   );
 }
