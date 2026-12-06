@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import RosterPage from "./pages/Roster";
 import HistoryPage from "./pages/History";
+import SlackPage from "./pages/Slack";
 
 // Cytoscape is large; load the visualizer only when it is opened.
 const VisualizerPage = lazy(() => import("./pages/Visualizer"));
@@ -41,6 +42,7 @@ export default function App() {
           <NavLink to="/visualize" aria-label="Visualizer">
             Connections
           </NavLink>
+          <NavLink to="/slack">Slack</NavLink>
         </nav>
         <span className="brand-caption">K furthest neighbors</span>
       </header>
@@ -50,6 +52,7 @@ export default function App() {
             <Route path="/" element={<RosterPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/visualize" element={<VisualizerPage />} />
+            <Route path="/slack" element={<SlackPage />} />
             <Route path="*" element={<p>Page not found.</p>} />
           </Routes>
         </Suspense>

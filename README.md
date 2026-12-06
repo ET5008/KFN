@@ -70,6 +70,12 @@ them green before merging. Deploy with `sh databricks/deploy.sh`.
 To change an API shape, edit `contracts/*.json` and the matching types in `frontend/src/api.ts` together; the backend shape tests and the frontend tests
 both read those files.
 
+## Read-only Slack integration
+
+See [SLACK.md](SLACK.md) for hidden-input token configuration, isolated metadata export/replay,
+review controls, and direct or external worker setup. Production synchronization is disabled
+by default. No new dependencies, Slack writes, bot invitation, image downloads, or AI API are needed.
+
 ## Configuration
 
 Settings come from environment variables, documented at the top of
