@@ -1,0 +1,34 @@
+# Render Blueprint for KFN: one Python web service. Django serves the API and the built React app.
+# Database: Supabase Postgres via DATABASE_URL (session pooler; see .env.example and deploy/README.md).
+# Values marked `sync: false` are entered in the Render dashboard and never committed.
+services:
+  - type: web
+    name: kfn
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt
+    startCommand: sh deploy/start.sh
+    healthCheckPath: /api/health/
+    # Deploy main only after GitHub CI passes (.github/workflows/ci.yml).
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: NODE_VERSION
+        value: "20"
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_LOG_LEVEL
+        value: INFO
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: KFN_ACCESS_PASSWORD
+        sync: false
+      - key: KFN_SLACK_SYNC_ENABLED
+        value: "false"
+      - key: KFN_SLACK_WORKER_KEY
+        sync: false

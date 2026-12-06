@@ -51,7 +51,7 @@ The JSON includes exact string timestamps, author IDs, explicit mention IDs, thr
 and image IDs/types/sizes/dimensions. It contains no image bytes, message text, private URLs, or tokens.
 The export's schema version, workspace, and channel are validated during replay. All test data and
 the separate `.local/slack-test.sqlite3` database are excluded from Git and deployment bundles.
-Test mode refuses `KFN_DB` and `DATABASE_URL`, so it cannot use production Lakebase.
+Test mode refuses `DATABASE_URL`, so it cannot use the production Supabase database.
 
 Create local test participants through the roster and map their stable Slack IDs on `/slack`.
 To inspect the exported metadata with the built frontend:
@@ -84,86 +84,67 @@ double-counting those pairs. Other pairs in the picture still add weight. A pict
 day needs an explicit round link; the source has no KFN event ID. This is a conservative review
 heuristic, not a claim that matching people/dates prove the same event.
 
-## Free deployment: first check Databricks outbound access
+## Deployment on Render
 
-The repository's existing Databricks profile is named `kfn`; it is **not configured automatically**
-on a new computer and credentials are never in GitHub. Sign in with an account authorized for the App
-using the [Databricks CLI login flow](https://docs.databricks.com/aws/en/dev-tools/cli/authentication).
-Do not migrate Lakebase as your user. The App's service principal runs migrations at startup.
+Production runs on Render with a Supabase database (see `deploy/README.md`). Credentials are never
+in GitHub; they go in the Render dashboard (Environment tab) or in private files under `.local/`.
+Don't run `migrate` against Supabase yourself; the web service runs migrations at startup.
 
-Run this **inside the Databricks App runtime**, after deploying the code with synchronization disabled:
+Optionally, confirm outbound access from the service first. In the Render Shell, with the code
+deployed and synchronization disabled:
 
 ```bash
 python backend/manage.py slack_probe
 ```
 
-This is a credential-free HTTPS GET to Slack's `api.test`. A successful local probe or notebook
-probe does not prove App network access. The command reports whether Slack is reachable from that
-runtime. If you cannot open an App runtime terminal, temporarily add the same command just after
-`migrate` in `start.sh`, deploy the disabled integration, and read its startup logs; then remove that
-temporary probe. The test needs a Databricks login/deployment; it cannot be performed from a local
-checkout alone. Production startup does not automatically probe the network.
+This sends a credential-free HTTPS GET to Slack's `api.test` and reports whether Slack is reachable from that runtime.
 
-### If App outbound access works: direct worker
+### Direct worker (the web service syncs)
 
-Attach a Databricks secret resource containing the user token to the App, following the existing
-`django-secret` pattern in `databricks/README.md`. Add these entries to `databricks/app.yaml` only
-after reviewing test results:
+Add these in the Render dashboard only after reviewing test results:
 
-```yaml
-  - name: SLACK_USER_TOKEN
-    valueFrom: slack-user-token
-  - name: KFN_SLACK_SYNC_ENABLED
-    value: "true"
-  - name: KFN_SLACK_WORKER_MODE
-    value: "direct"
+```
+SLACK_USER_TOKEN=<user token>          # secret; never in render.yaml or Git
+KFN_SLACK_SYNC_ENABLED=true
+KFN_SLACK_WORKER_MODE=direct
 ```
 
-The `valueFrom` name must match the attached secret resource; never place a token in YAML.
-`start.sh` starts one worker alongside gunicorn, so it works without an open dashboard.
-Do not also run an external worker. Set `KFN_SLACK_SYNC_ENABLED=false` and restart to stop collection.
+`deploy/start.sh` starts one worker alongside gunicorn, so it runs without an open dashboard. Do not
+also run an external worker. To stop collection, set `KFN_SLACK_SYNC_ENABLED=false` and let the
+service restart. On Render's free plan the service sleeps after 15 minutes without traffic, and the
+worker sleeps with it. Use a paid instance, or the external worker, for continuous sync.
 
-### If App outbound access is blocked: external Python worker
+### External Python worker
 
-Run the worker on an existing always-on computer (no paid hosting or additional Python packages).
-The token stays on that machine. It sends metadata to the authenticated App; it has **no Lakebase
-credentials** and never exposes a listening port. All authoritative sync state remains in Lakebase.
+Run the worker on an existing always-on computer; it needs no extra Python packages. The token stays
+on that machine. The worker sends metadata to the app over HTTPS, has **no database credentials**,
+and never exposes a listening port. All authoritative sync state stays in Supabase.
 
-Generate a random worker key once, save it in a private environment file, and attach the same value
-as an App secret resource `slack-worker-key`. A safe local creation command is:
+Generate a random worker key once and save it in a private environment file:
 
 ```bash
 backend/.venv/bin/python scripts/configure_slack_worker.py
 source .local/slack-worker.env
 ```
 
-Store the value in a Databricks secret using the secret UI or a private stdin-based workflow.
-Never paste it into chat or a command argument. Add to `app.yaml`:
+Enter the same value in the Render dashboard as `KFN_SLACK_WORKER_KEY`, along with
+`KFN_SLACK_SYNC_ENABLED=true` and `KFN_SLACK_WORKER_MODE=external`. Never paste it into chat or a command argument.
 
-```yaml
-  - name: KFN_SLACK_WORKER_KEY
-    valueFrom: slack-worker-key
-  - name: KFN_SLACK_SYNC_ENABLED
-    value: "true"
-  - name: KFN_SLACK_WORKER_MODE
-    value: "external"
-```
-
-The worker key is checked in constant time at `/api/slack/worker/`. In addition, the Databricks
-gateway must authenticate the caller with App `CAN_USE` permission; keep the App private.
-`databricks-sdk`, already a runtime dependency, uses unified auth and refreshes OAuth headers.
-After configuring the CLI/SDK profile and granting that identity App access:
+The worker key is checked in constant time at `/api/slack/worker/`. The request must also pass the
+app's shared-password gate, so the worker needs `KFN_ACCESS_PASSWORD` in its environment, kept in a
+private file under `.local/` just like the worker key:
 
 ```bash
 source .local/slack.env
-source .local/slack-worker.env
-backend/.venv/bin/python scripts/slack_worker.py \
-  --url https://kfn-7474660439731669.aws.databricksapps.com --profile kfn
+source .local/slack-worker.env          # KFN_SLACK_WORKER_KEY and KFN_ACCESS_PASSWORD
+backend/.venv/bin/python scripts/slack_worker.py --url https://<service>.onrender.com
 ```
 
-Run under your existing OS process manager with automatic restart and private environment files.
-Keep the machine awake and online. Closing the dashboard has no effect. `--once` completes a single
-snapshot for a smoke check. Do not use a scheduled GitHub workflow for a 60-second cadence.
+The worker accepts only an `https://*.onrender.com` origin, or the exact custom domain set in
+`KFN_PUBLIC_HOST`. Run it under your existing OS process manager with automatic restart and private
+environment files, and keep the machine awake and online. Closing the dashboard has no effect.
+`--once` completes a single snapshot for a smoke check. Do not use a scheduled GitHub workflow for a
+60-second cadence. Each worker request wakes a sleeping free-plan service.
 
 ### Scheduling, reconciliation, and limits
 
@@ -178,10 +159,10 @@ Rate limits and large thread histories can make freshness longer than 60 seconds
 schedule, not a guaranteed delivery deadline. A disappeared post becomes unavailable and stops
 counting only after a full successful snapshot. Retention/visibility changes can also cause absence.
 
-Databricks Free Edition restricts outbound domains and stops Apps after up to 24 hours. Neither
-worker mode bypasses that limit; synchronization pauses while the backend is stopped and resumes
-from Lakebase after an authorized restart. Continuous 24/7 service cannot be guaranteed on Free
-Edition. No paid service has been introduced or provisioned.
+Render's free plan sleeps the service after 15 minutes idle, and Supabase's free plan pauses a project
+after a week without activity. Synchronization pauses while the backend is unavailable and resumes
+from Supabase once it is back. Continuous 24/7 service cannot be guaranteed on free plans. No paid
+service has been introduced or provisioned.
 
 ## API additions and validation
 
@@ -195,7 +176,7 @@ Existing routes and response shapes are unchanged. New routes:
 | PATCH | `/api/slack/encounters/:id/` | Local correction/exclusion/round decision |
 | GET/POST | `/api/slack/worker/` | Authenticated, revision-fenced metadata transport |
 
-Organizer routes inherit KFN's existing App gateway access model (local development has no login).
+Organizer routes sit behind KFN's shared-password gate (`config/access.py`); local development has no login.
 Mutations reject browser requests from other origins. The worker accepts only its private key,
 authorized channel binding, typed metadata, and current revision. TLS redirects are refused.
 See `contracts/slack_*.json` and types in `frontend/src/api.ts`.
@@ -211,5 +192,4 @@ npx tsc && npx vitest run && npm run build
 
 Sources: [Slack user-token history access](https://docs.slack.dev/reference/methods/conversations.history/),
 [thread replies](https://docs.slack.dev/reference/methods/conversations.replies/),
-[Slack rate limits](https://docs.slack.dev/apis/web-api/rate-limits/),
-[Databricks Free Edition limits](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations).
+[Slack rate limits](https://docs.slack.dev/apis/web-api/rate-limits/).

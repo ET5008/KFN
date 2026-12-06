@@ -84,7 +84,7 @@ class SlackPost(models.Model):
 
 
 class SlackSyncState(models.Model):
-    # Exactly one authorized channel. State and rows live in the same Lakebase database.
+    # Exactly one authorized channel. State and rows live in the same Postgres (Supabase) database.
     key = models.CharField(max_length=16, primary_key=True, default="pictures")
     channel_id = models.CharField(max_length=32, blank=True)
     channel_name = models.CharField(max_length=80, default="pictures")

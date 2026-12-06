@@ -1,8 +1,10 @@
 """Worker loop independent of the dashboard; remote mode needs no database credentials."""
 from __future__ import annotations
 
+import base64
 from datetime import datetime, timezone
 import json
+import os
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -23,24 +25,41 @@ class LocalTransport:
         return apply(revision, action, data)
 
 
+class BasicAuth:
+    """Header for the shared-password gate in front of the deployed app (config/access.py)."""
+
+    def __init__(self, password):
+        self.header = "Basic " + base64.b64encode(("kfn:" + password).encode()).decode()
+
+    def authenticate(self):
+        return {"Authorization": self.header}
+
+
+def allowed_host(hostname):
+    custom = os.environ.get("KFN_PUBLIC_HOST", "").strip().lower()
+    return hostname.endswith(".onrender.com") or (bool(custom) and hostname == custom)
+
+
 class RemoteTransport:
-    def __init__(self, url, key, *, profile=None, opener=None):
+    def __init__(self, url, key, *, password=None, opener=None):
         parsed = urlsplit(url)
-        if parsed.scheme != "https" or not parsed.hostname or not parsed.hostname.endswith(".databricksapps.com") or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment or parsed.port not in (None, 443):
-            raise ValueError("Use the exact HTTPS Databricks App origin")
+        if parsed.scheme != "https" or not parsed.hostname or not allowed_host(parsed.hostname) or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment or parsed.port not in (None, 443):
+            raise ValueError("Use the exact HTTPS origin of the deployed app (*.onrender.com or KFN_PUBLIC_HOST)")
         if len(key) < 32:
             raise ValueError("KFN_SLACK_WORKER_KEY must be at least 32 characters")
         self.url = url.rstrip("/") + "/api/slack/worker/"
         self.key = key
-        self.profile = profile
+        self.password = password
         self.opener = opener or build_opener(NoRedirect())
         self.config = None
 
     def request(self, payload=None):
-        # SDK is already a KFN dependency. Unified auth refreshes OAuth credentials.
+        # The app's shared password gets through the gate; the worker key authorizes the endpoint.
         if self.config is None:
-            from databricks.sdk.core import Config
-            self.config = Config(profile=self.profile) if self.profile else Config()
+            password = self.password if self.password is not None else os.environ.get("KFN_ACCESS_PASSWORD", "")
+            if not password:
+                raise SlackError("KFN_ACCESS_PASSWORD is not set")
+            self.config = BasicAuth(password)
         headers = dict(self.config.authenticate())
         headers.update({"X-KFN-Worker-Key": self.key, "Content-Type": "application/json", "Accept": "application/json"})
         body = json.dumps(payload).encode() if payload is not None else None

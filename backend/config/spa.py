@@ -1,6 +1,6 @@
 """Serve the built React app from Django.
 
-On Databricks the App is a single process, so Django serves frontend/dist too: same origin
+In production one web service runs everything, so Django serves frontend/dist too: same origin
 as the API, no CORS. Locally you normally use the Vite dev server instead (npm run dev).
 """
 

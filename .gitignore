@@ -15,11 +15,12 @@ coverage/
 # Env / OS / editor
 .env
 .env.*
+!.env.example
 .DS_Store
 .vscode/
 .idea/
 
-# Databricks bundle output
+# Build output
 build/
 
 # Private Slack metadata, isolated test database, and worker secrets/state

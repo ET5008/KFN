@@ -9,7 +9,7 @@ from api.slack_client import NoRedirect
 
 
 class Command(BaseCommand):
-    help = "Credential-free outbound Slack connectivity probe; run INSIDE the Databricks App runtime"
+    help = "Credential-free outbound Slack connectivity probe; run INSIDE the deployed web service (Render Shell)"
 
     def handle(self, *args, **options):
         try:
