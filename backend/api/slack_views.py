@@ -47,7 +47,7 @@ def status(request):
         "last_sync": saved.last_sync, "last_contact": saved.last_contact, "syncing": bool(saved.progress or saved.poll_progress),
         "error": saved.error or None, "imported_posts": sum(not p.unavailable for p, _ in encounters),
         "total_records": len(encounters), "review_count": sum(i["needs_review"] for _, i in encounters),
-        "identities": list(identities.values("id", "user_id", "person_id")),
+        "identities": list(identities.values("id", "user_id", "person_id", "real_name", "display_name")),
         "encounters": [_post(p, i) for p, i in encounters[offset:offset + limit]],
         "next_offset": offset + limit if offset + limit < len(encounters) else None,
     })
@@ -79,7 +79,8 @@ def identity(request, identity_id):
         return Response({"detail": "Choose an existing participant or null"}, status=400)
     item.person_id = person_id
     item.save(update_fields=["person"])
-    return Response({"id": item.id, "user_id": item.user_id, "person_id": item.person_id})
+    return Response({"id": item.id, "user_id": item.user_id, "person_id": item.person_id,
+                     "real_name": item.real_name, "display_name": item.display_name})
 
 
 @api_view(["PATCH"])

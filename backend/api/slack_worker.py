@@ -102,6 +102,29 @@ def step(transport, client, *, testing=False, now=None):
     return 0
 
 
+def refresh_one_profile(transport, client, *, now=None):
+    """Use idle time for names without changing the message-polling step contract."""
+    current = transport.task()
+    now = now or datetime.now(timezone.utc)
+    due = current.get("next_run")
+    remaining = (datetime.fromisoformat(due) - now).total_seconds() if due else 0
+    user_id = current.get("profile_user_id")
+    if remaining <= 2 or current["progress"] or current.get("error") or not client.channel_id or not user_id:
+        return 10
+    try:
+        profile = client.fetch_profile(user_id)
+        transport.apply(current["revision"], "profile", profile)
+        return 0.05
+    except RetryLater as retry:
+        if str(retry) != "pacing":
+            transport.apply(current["revision"], "retry", {"delay": retry.delay, "code": str(retry)})
+        return min(retry.delay, remaining, 10)
+    except SlackError as error:
+        code = "missing_scope" if str(error).startswith("missing_scope") else "user_not_found" if str(error) == "user_not_found" else "profile_unavailable"
+        transport.apply(current["revision"], "profile", {"user_id": user_id, "error": code})
+        return 0.05
+
+
 def run(transport, client, *, once=False, testing=False, sleep=time.sleep):
     previous_sync = transport.task().get("last_sync")
     while True:
@@ -113,6 +136,8 @@ def run(transport, client, *, once=False, testing=False, sleep=time.sleep):
                 raise SlackError("sync_incomplete: " + current["error"])
             if once and current.get("last_sync") != previous_sync and not current["progress"] and not current.get("error"):
                 return
+            if delay > 2:
+                delay = min(delay, refresh_one_profile(transport, client))
             sleep(max(0.05, delay))
         except KeyboardInterrupt:
             return

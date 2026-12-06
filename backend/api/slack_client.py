@@ -108,7 +108,7 @@ def validate_post(post):
 
 
 class SlackClient:
-    METHODS = frozenset({"auth.test", "conversations.list", "conversations.info", "conversations.history", "conversations.replies"})
+    METHODS = frozenset({"auth.test", "conversations.list", "conversations.info", "conversations.history", "conversations.replies", "users.info"})
 
     def __init__(self, token=None, *, opener=None, clock=time.monotonic):
         self.token = token or os.environ.get("SLACK_USER_TOKEN", "")
@@ -180,6 +180,19 @@ class SlackClient:
         channel = self.call("conversations.info", channel=self.channel_id)["channel"]
         if channel.get("name") != CHANNEL_NAME or channel.get("is_im") or channel.get("is_mpim"):
             raise SlackError("Authorized channel no longer matches pictures")
+
+    def fetch_profile(self, user_id):
+        if not isinstance(user_id, str) or not USER_ID.fullmatch(user_id):
+            raise SlackError("invalid_user_id")
+        user = self.call("users.info", user=user_id)["user"]
+        if user.get("id") != user_id:
+            raise SlackError("profile_id_mismatch")
+        profile = user.get("profile") or {}
+        # Keep names only. Emails, avatars, presence and other profile fields are discarded.
+        real_name = profile.get("real_name") or user.get("real_name") or ""
+        display_name = profile.get("display_name") or user.get("name") or ""
+        return {"user_id": user_id, "real_name": str(real_name).strip()[:255],
+                "display_name": str(display_name).strip()[:255]}
 
     def fetch_page(self, progress):
         method = "conversations.replies" if progress["phase"] == "replies" else "conversations.history"
