@@ -622,6 +622,36 @@ details > .people {
   font-size: 22px;
   color: var(--muted);
 }
+.table-size-illustration {
+  position: relative;
+  width: 240px;
+  height: 200px;
+  margin: 0 auto;
+}
+.table-size-illustration > .tabletop {
+  position: absolute;
+  left: 74px;
+  top: 69px;
+}
+.table-size-seat {
+  position: absolute;
+  width: 30px;
+  height: 38px;
+  transition:
+    left 0.3s var(--ease),
+    top 0.3s var(--ease);
+  animation: seat-arrive 0.25s var(--ease);
+}
+@keyframes seat-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .ink-person {
   display: inline-flex;
   align-items: center;
@@ -1200,9 +1230,6 @@ details > .people {
   }
   .custom-size {
     margin-top: 0;
-  }
-  .setup-illustration {
-    display: none;
   }
   .preview-footer {
     grid-template-columns: 1fr;
