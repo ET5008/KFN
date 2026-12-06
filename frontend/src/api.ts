@@ -61,6 +61,51 @@ export interface GraphData {
   latest_round_id: number | null;
 }
 
+export interface SlackIdentity {
+  id: number;
+  user_id: string;
+  person_id: number | null;
+}
+
+export interface SlackEncounter {
+  id: number;
+  ts: string;
+  author_id: string;
+  mentioned_ids: string[];
+  image_count: number;
+  unavailable: boolean;
+  excluded: boolean;
+  decision: "auto" | "separate" | "round";
+  linked_round_id: number | null;
+  participant_override: number[] | null;
+  correction_note: string;
+  participants: number[];
+  unmatched_ids: string[];
+  candidate_round_ids: number[];
+  counted_pairs: number[][];
+  needs_review: boolean;
+}
+
+export type SlackCorrection = Pick<SlackEncounter, "excluded" | "decision" | "linked_round_id" | "participant_override" | "correction_note">;
+
+export interface SlackStatus {
+  connection: "disabled" | "test" | "connected" | "offline" | "error";
+  enabled: boolean;
+  test_mode: boolean;
+  channel_id: string | null;
+  channel_name: string;
+  last_sync: string | null;
+  last_contact: string | null;
+  syncing: boolean;
+  error: string | null;
+  imported_posts: number;
+  total_records: number;
+  review_count: number;
+  identities: SlackIdentity[];
+  encounters: SlackEncounter[];
+  next_offset: number | null;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -102,6 +147,12 @@ const live = {
     request<RoundRecord>("/rounds/confirm/", json("POST", { k, groups })),
   listRounds: () => request<RoundRecord[]>("/rounds/"),
   graph: () => request<GraphData>("/graph/"),
+  slackStatus: (offset = 0) => request<SlackStatus>(`/slack/?offset=${offset}`),
+  slackSync: () => request<{ queued: boolean }>("/slack/sync/", json("POST", {})),
+  mapSlackIdentity: (id: number, person_id: number | null) =>
+    request<SlackIdentity>(`/slack/identities/${id}/`, json("PATCH", { person_id })),
+  correctSlackEncounter: (id: number, patch: Partial<SlackCorrection>) =>
+    request<{ updated: boolean }>(`/slack/encounters/${id}/`, json("PATCH", patch)),
 };
 
 export type Api = typeof live;
@@ -118,6 +169,10 @@ function lazyMock(): Api {
     confirm: (k, groups) => load().then((m) => m.confirm(k, groups)),
     listRounds: () => load().then((m) => m.listRounds()),
     graph: () => load().then((m) => m.graph()),
+    slackStatus: (offset) => load().then((m) => m.slackStatus(offset)),
+    slackSync: () => load().then((m) => m.slackSync()),
+    mapSlackIdentity: (id, personId) => load().then((m) => m.mapSlackIdentity(id, personId)),
+    correctSlackEncounter: (id, patch) => load().then((m) => m.correctSlackEncounter(id, patch)),
   };
 }
 

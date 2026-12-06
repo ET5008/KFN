@@ -21,3 +21,8 @@ coverage/
 
 # Databricks bundle output
 build/
+
+# Private Slack metadata, isolated test database, and worker secrets/state
+.local/
+*.sqlite3
+*.sqlite3-*

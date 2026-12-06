@@ -24,7 +24,12 @@ def history_from_db() -> list[dict]:
 
 
 def w_from_db() -> Counter:
-    return derive_w(history_from_db())
+    from .slack_sync import slack_encounters
+
+    weights = derive_w(history_from_db())
+    for _, encounter in slack_encounters():
+        weights.update(frozenset(pair) for pair in encounter["counted_pairs"])
+    return weights
 
 
 @transaction.atomic

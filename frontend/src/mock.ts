@@ -4,6 +4,7 @@ import mockPeople from "../../contracts/people.json";
 import mockRound from "../../contracts/round.json";
 import mockRounds from "../../contracts/rounds.json";
 import mockGraph from "../../contracts/graph.json";
+import slackStatus from "../../contracts/slack_status.json";
 import type { Api, GraphData, Person, PersonRef, Preview, RoundRecord } from "./api";
 
 const resolve = <T,>(value: unknown) => Promise.resolve(structuredClone(value) as T);
@@ -62,4 +63,8 @@ export const mock: Api = {
   },
   listRounds: () => resolve<RoundRecord[]>(mockRoundsState),
   graph: () => resolve<GraphData>(mockGraph),
+  slackStatus: () => resolve(slackStatus),
+  slackSync: () => resolve({ queued: true }),
+  mapSlackIdentity: (id, person_id) => resolve({ id, user_id: "UDEMO", person_id }),
+  correctSlackEncounter: () => resolve({ updated: true }),
 };

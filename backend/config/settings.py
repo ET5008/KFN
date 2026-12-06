@@ -88,6 +88,19 @@ else:
 
 FRONTEND_DIST = Path(os.environ.get("KFN_FRONTEND_DIST", BASE_DIR.parent / "frontend" / "dist"))
 
+# Off until a metadata-only export has been reviewed in a separate local SQLite DB.
+SLACK_SYNC_ENABLED = os.environ.get("KFN_SLACK_SYNC_ENABLED", "false").lower() == "true"
+SLACK_TEST_MODE = os.environ.get("KFN_SLACK_TEST_MODE", "false").lower() == "true"
+SLACK_WORKER_KEY = os.environ.get("KFN_SLACK_WORKER_KEY", "")
+SLACK_WORKSPACE_ID = "T04GZ4EBU2X"
+SLACK_CHANNEL_NAME = "pictures"
+if SLACK_TEST_MODE:
+    if os.environ.get("KFN_DB") or os.environ.get("DATABASE_URL"):
+        raise RuntimeError("Slack test mode must not use production database configuration")
+    private_dir = BASE_DIR.parent / ".local"
+    private_dir.mkdir(mode=0o700, exist_ok=True)
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": private_dir / "slack-test.sqlite3"}}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"

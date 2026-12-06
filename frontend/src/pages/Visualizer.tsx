@@ -416,10 +416,25 @@ export default function VisualizerPage() {
   };
 
   useEffect(() => {
-    api
-      .graph()
-      .then(setData)
-      .catch((err: Error) => setError(err.message));
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const next = await api.graph();
+        if (active) {
+          setData((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+          setError("");
+        }
+      } catch (err) {
+        if (active) setError((err as Error).message);
+      } finally { pending = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 15000);
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
 
   return (

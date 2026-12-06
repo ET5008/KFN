@@ -122,4 +122,30 @@ What the docs say (read Dec 5):
 | Lakebase tokens expire mid-demo | New token per connection; `CONN_MAX_AGE` ≤ 30 min; redeploy before the demo |
 | App stopped by the 24-hour limit | Redeploy the morning of the demo |
 | Local search misses the best grouping | Brute-force tests; more restarts; it's labeled as near-optimal, not optimal |
+
+## 8. Read-only Slack extension (requested after MVP)
+
+The solver and existing API contracts stay unchanged. `services.w_from_db()` adds one increment
+for every unique pair of explicitly identified, mapped people in an accessible picture post,
+including thread replies. Multiple images are one encounter. `SlackPost`, `SlackIdentity`, and
+`SlackSyncState` persist source metadata, organizer corrections, stable-ID mappings, and resumable
+scan state in the same database (Lakebase in production). We still derive weights rather than store them.
+
+Only the authorized workspace's pictures channel is collected. A user OAuth token stays server-side;
+the client has a GET-only method allowlist and never joins channels or downloads images. Separate
+local test mode forces an ignored SQLite database and rejects production DB configuration.
+
+Round/post equivalence cannot be inferred from participant identity alone. By default, overlapping
+pairs from a confirmed round on the post's UTC date are withheld for review. An organizer may mark a
+post as separate, link it to a specific round (exclude only that round's pairs), exclude it entirely,
+or correct its participants. This conservative heuristic also runs when a round is recorded after
+an import. It may hold distinct same-day meetings until reviewed; meetings posted on another date
+must be explicitly linked to their round. No algorithm can guarantee semantic deduplication without
+that organizer decision. Other pairs in the post continue to count.
+
+The worker schedules 60-second scans independently of browser tabs. Long backfills yield to recent
+message polling every 60 seconds. Full history and thread reconciliation detects edits and messages
+that disappear; records become unavailable, not erased. Missing content can mean deletion, retention,
+or lost visibility. No deletions are inferred from a failed/partial scan. Rate limits and platform
+downtime can delay synchronization. See SLACK.md for deployment constraints and API extensions.
 | Looks like a plain grouping tool | Lead with the KFN framing and the graph filling in |

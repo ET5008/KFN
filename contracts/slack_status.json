@@ -1,0 +1,17 @@
+{
+  "connection": "disabled",
+  "enabled": false,
+  "test_mode": false,
+  "channel_id": null,
+  "channel_name": "pictures",
+  "last_sync": null,
+  "last_contact": null,
+  "syncing": false,
+  "error": null,
+  "imported_posts": 0,
+  "total_records": 0,
+  "review_count": 0,
+  "identities": [],
+  "encounters": [],
+  "next_offset": null
+}

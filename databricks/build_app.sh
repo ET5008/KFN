@@ -18,4 +18,6 @@ cp -r "$ROOT/frontend/dist" "$OUT/frontend/dist"
 # Local-only files: the venv is OS-specific (the App installs requirements.txt itself).
 rm -rf "$OUT/backend/db.sqlite3" "$OUT/backend/.pytest_cache" "$OUT/backend/.venv" "$OUT/backend/venv"
 find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
+find "$OUT" -type f \( -name '.env' -o -name '.env.*' -o -name '*.sqlite3' -o -name '*.sqlite3-*' \) -delete
+find "$OUT" -name .local -type d -prune -exec rm -rf {} +
 echo "Built $OUT"

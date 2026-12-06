@@ -4,6 +4,22 @@
   font-weight: 400;
   font-display: swap;
 }
+
+.slack-page { max-width: 1040px; margin: 0 auto; padding: 36px 24px; }
+.slack-summary { border: 1px solid var(--line); border-radius: 4px 16px 5px 12px; padding: 24px; }
+.slack-summary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; }
+.slack-summary dt { color: var(--muted); font-size: .85rem; }
+.slack-summary dd { margin: 8px 0; overflow-wrap: anywhere; }
+.slack-page h2 { margin-top: 36px; }
+.slack-identities { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.slack-page select { display: block; width: 100%; margin: 8px 0; padding: 10px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+.slack-encounters { list-style: none; padding: 0; }
+.slack-encounters > li { padding: 16px 0 24px; border-bottom: 1px solid var(--line); }
+.slack-correction summary { cursor: pointer; color: var(--accent); }
+.slack-correction form { display: grid; gap: 16px; margin-top: 20px; max-width: 620px; }
+.slack-correction fieldset { display: flex; flex-wrap: wrap; gap: 12px; border: 1px solid var(--line); }
+.slack-correction input[type="checkbox"] { width: auto; }
+.slack-pagination { display: flex; gap: 16px; margin-top: 24px; }
 @font-face {
   font-family: "DM Sans";
   src: url("/fonts/dm-sans-medium.ttf") format("truetype");
