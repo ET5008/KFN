@@ -1,12 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import cytoscape from "cytoscape";
 import { api, type GraphData } from "../api";
+import { Link } from "react-router-dom";
+import { EmptyTable } from "../components/CafeArt";
 
-// Black string shows connections; clay marks the latest round.
-const RAMP = ["#e6edcf", "#cbdca8", "#acc77f", "#83a95d", "#5e8a47", "#416b3b", "#285837"];
+// Preserve main's heatmap magnitude ramp; Café ink and brass frame the network.
+const RAMP = [
+  "#e6edcf",
+  "#cbdca8",
+  "#acc77f",
+  "#83a95d",
+  "#5e8a47",
+  "#416b3b",
+  "#285837",
+];
 const ZERO_FILL = "#f2f1e7";
-const LATEST = "#d33a42";
-const STRING = "#20271f";
+const LATEST = "#805c28";
+const HISTORY_EDGE = "#b4ab96";
 
 const pairKey = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 
@@ -14,7 +30,8 @@ const pairKey = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 function latestPairKeys(data: GraphData): Set<string> {
   const keys = new Set<string>();
   for (const g of data.latest_round_groups) {
-    for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) keys.add(pairKey(g[i], g[j]));
+    for (let i = 0; i < g.length; i++)
+      for (let j = i + 1; j < g.length; j++) keys.add(pairKey(g[i], g[j]));
   }
   return keys;
 }
@@ -37,17 +54,32 @@ function GraphView({ data }: { data: GraphData }) {
   const container = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const maxW = Math.max(1, ...data.edges.map((e) => e.w));
+  const { latest, latestPeople, names, degrees } = useMemo(() => {
+    const degrees = new Map<number, number>();
+    for (const edge of data.edges) {
+      degrees.set(edge.a, (degrees.get(edge.a) ?? 0) + 1);
+      degrees.set(edge.b, (degrees.get(edge.b) ?? 0) + 1);
+    }
+    return {
+      latest: latestPairKeys(data),
+      latestPeople: new Set(data.latest_round_groups.flat()),
+      names: new Map(data.nodes.map((node) => [node.id, node.name])),
+      degrees,
+    };
+  }, [data]);
 
   useEffect(() => {
     if (!container.current) return;
-    const latest = latestPairKeys(data);
-    const names = new Map(data.nodes.map((n) => [n.id, n.name]));
     const cy = cytoscape({
       container: container.current,
       elements: [
         ...data.nodes.map((n) => ({
-          data: { id: String(n.id), label: n.name },
-          classes: n.active ? "" : "inactive",
+          data: {
+            id: String(n.id),
+            label: n.name,
+            tip: `${n.name}${n.active ? "" : " (inactive)"} · ${degrees.get(n.id) ?? 0} connections`,
+          },
+          classes: `${n.active ? "" : "inactive"}${data.latest_round_id !== null && !latestPeople.has(n.id) ? " sat-out" : ""}`,
         })),
         // Only w > 0 edges exist in the payload; zero-weight pairs are never drawn.
         ...data.edges.map((e) => ({
@@ -57,8 +89,9 @@ function GraphView({ data }: { data: GraphData }) {
             target: String(e.b),
             w: e.w,
             curveDistance:
-              ((e.a * 17 + e.b * 31) % 2 === 0 ? 1 : -1) * (42 + (e.w % 3) * 18),
-            // Keep repeat counts visible without overpowering the graph.
+              ((e.a * 17 + e.b * 31) % 2 === 0 ? 1 : -1) *
+              (42 + (e.w % 3) * 18),
+            // Keep main's repeat-weight scale, max 5px.
             width: Math.max(1, (5 * e.w) / maxW),
             tip: `${names.get(e.a)} – ${names.get(e.b)}: met ${e.w}×`,
           },
@@ -70,85 +103,165 @@ function GraphView({ data }: { data: GraphData }) {
           selector: "node",
           style: {
             label: "data(label)",
-            "background-color": "#365a3b",
-            color: "#20271f",
-            "font-family": '"Gill Sans", "Avenir Next", sans-serif',
-            "font-size": 18,
+            "background-color": "#24241f",
+            color: "#24241f",
+            "font-family": "DM Sans",
+            "font-size": 11,
+            "text-wrap": "wrap",
+            "text-max-width": "100px",
             "text-valign": "top",
-            "text-margin-y": -6,
-            width: 18,
-            height: 18,
-            "text-background-color": "#fffdf6",
+            "text-margin-y": -4,
+            width: 14,
+            height: 14,
+            "text-background-color": "#f7f3e9",
             "text-background-opacity": 0.8,
             "text-background-padding": "1px",
           },
         },
-        { selector: "node.inactive", style: { "background-color": "#b9b9a8", color: "#737767" } },
         {
-          selector: "edge.meeting",
+          selector: "node.inactive",
+          style: { "background-color": "#adb5bd", color: "#868e96" },
+        },
+        {
+          selector: "node.sat-out",
+          style: {
+            "border-width": 2,
+            "border-style": "dashed",
+            "border-color": "#805c28",
+            "border-opacity": 0.7,
+          },
+        },
+        {
+          selector: "node.hover",
+          style: {
+            "background-color": LATEST,
+            width: 20,
+            height: 20,
+            "font-weight": 600,
+          },
+        },
+        {
+          selector: "edge",
           style: {
             width: "data(width)",
-            "line-color": STRING,
+            "line-color": HISTORY_EDGE,
             "curve-style": "unbundled-bezier",
             "control-point-distances": "data(curveDistance)",
             "control-point-weights": 0.5,
-            opacity: 0.95,
+            opacity: 0.85,
           },
         },
-        { selector: "edge.meeting.latest", style: { "line-color": LATEST, opacity: 1, "z-index": 10 } },
-        { selector: "edge.meeting.hover", style: { "line-color": "#20271f", opacity: 1 } },
+        {
+          selector: "edge.latest",
+          style: { "line-color": LATEST, opacity: 1, "z-index": 10 },
+        },
+        {
+          selector: "edge.hover",
+          style: { "line-color": "#24241f", opacity: 1 },
+        },
       ],
-      // A deterministic circle layout starts with visible space between every name.
       layout: {
         name: "circle",
         animate: false,
-        fit: true,
-        padding: 80,
+        padding: 56,
         avoidOverlap: true,
         nodeDimensionsIncludeLabels: true,
-        spacingFactor: 2.1,
+        spacingFactor: 1.3,
       },
+      minZoom: 0.2,
+      maxZoom: 2.5,
       wheelSensitivity: 0.3,
     });
-    cy.on("mouseover", "edge.meeting", (evt) => {
+    cy.on("resize", () => cy.fit(undefined, 48));
+    let animated = false;
+    let labelZoom = 0;
+    cy.on("render", () => {
+      // Keep names readable when the full network is fitted to a narrow screen.
+      const zoom = cy.zoom();
+      if (zoom !== labelZoom) {
+        labelZoom = zoom;
+        cy.nodes().style("font-size", 12 / zoom);
+      }
+      if (
+        animated ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      )
+        return;
+      animated = true;
+      // Only confirmed, latest-round edges are drawn in. Preview never changes the graph.
+      const edges = cy.edges(".latest");
+      edges.style("opacity", 0);
+      edges.animate({ style: { opacity: 1 } }, { duration: 650 });
+    });
+    cy.on("mouseover", "node", (evt) => {
+      evt.target.addClass("hover");
+      const pos = evt.target.renderedPosition();
+      setTip({ x: pos.x, y: pos.y, text: evt.target.data("tip") });
+    });
+    cy.on("mouseout", "node", (evt) => {
+      evt.target.removeClass("hover");
+      setTip(null);
+    });
+    cy.on("mouseover", "edge", (evt) => {
       const edge = evt.target;
       edge.addClass("hover");
       const pos = evt.renderedPosition ?? edge.renderedMidpoint();
       setTip({ x: pos.x, y: pos.y, text: edge.data("tip") });
     });
-    cy.on("mousemove", "edge.meeting", (evt) => {
+    cy.on("mousemove", "edge", (evt) => {
       const pos = evt.renderedPosition;
       if (pos) setTip((t) => (t ? { ...t, x: pos.x, y: pos.y } : t));
     });
-    cy.on("mouseout", "edge.meeting", (evt) => {
+    cy.on("mouseout", "edge", (evt) => {
       evt.target.removeClass("hover");
       setTip(null);
     });
     return () => cy.destroy();
-  }, [data, maxW]);
+  }, [data, maxW, latest, latestPeople, names, degrees]);
 
   return (
     <div>
       <div className="legend">
         <span>
-          <span className="swatch" style={{ background: STRING, height: 8, width: 20 }} />
-          confirmed meetings (thicker = more)
+          <span className="swatch" style={{ background: HISTORY_EDGE }} />
+          past meetings (thicker = more)
         </span>
         <span>
           <span className="swatch" style={{ background: LATEST }} />
-          latest round
+          latest round's pairs
         </span>
         <span>dashed ring = sat out latest round</span>
         <span>hover an edge for its count</span>
       </div>
       <div className="graph-wrap">
-        <div ref={container} className="graph" data-testid="graph" />
+        <div
+          ref={container}
+          className="graph"
+          data-testid="graph"
+          role="img"
+          aria-label={`Connection network of ${data.nodes.length} people and ${data.edges.length} pairs who have met. Details follow the graph.`}
+        />
         {tip && (
-          <div className="tooltip" style={{ left: tip.x, top: tip.y }} role="tooltip">
+          <div
+            className="tooltip"
+            style={{ left: tip.x, top: tip.y }}
+            role="tooltip"
+          >
             {tip.text}
           </div>
         )}
       </div>
+      <details className="graph-accessible-summary">
+        <summary>Read connection details</summary>
+        <ul>
+          {data.edges.map((edge) => (
+            <li key={pairKey(edge.a, edge.b)}>
+              {names.get(edge.a)} – {names.get(edge.b)}: met {edge.w}×
+              {latest.has(pairKey(edge.a, edge.b)) ? " (latest round)" : ""}
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }
@@ -179,19 +292,32 @@ function HeatmapView({ data }: { data: GraphData }) {
             <span key={s} style={{ marginLeft: 6 }}>
               <span
                 className="swatch"
-                style={{ background: heatColor(s, maxW), height: 12, width: 12, border: "1px solid #dee2e6" }}
+                style={{
+                  background: heatColor(s, maxW),
+                  height: 12,
+                  width: 12,
+                  border: "1px solid #dee2e6",
+                }}
               />
               {s}
             </span>
           ))}
         </span>
         <span>
-          <span className="swatch" style={{ background: "transparent", outline: `2px solid ${LATEST}`, height: 10, width: 10 }} />
+          <span
+            className="swatch"
+            style={{
+              background: "transparent",
+              outline: `2px solid ${LATEST}`,
+              height: 10,
+              width: 10,
+            }}
+          />
           latest round
         </span>
       </div>
       {nodes.length === 0 ? (
-        <p className="muted">no people yet.</p>
+        <p className="muted">No people yet.</p>
       ) : (
         <div className="heatmap-scroll graph-wrap">
           <svg
@@ -199,12 +325,16 @@ function HeatmapView({ data }: { data: GraphData }) {
             width={size}
             height={size}
             role="img"
-            aria-label="heatmap of how many times each pair has met"
+            aria-label="Heatmap of how many times each pair has met"
             onMouseLeave={() => setTip(null)}
           >
             {nodes.map((n, i) => (
               <g key={`lbl-${n.id}`}>
-                <text x={margin - 6} y={margin + i * CELL + CELL / 2 + 4} textAnchor="end">
+                <text
+                  x={margin - 6}
+                  y={margin + i * CELL + CELL / 2 + 4}
+                  textAnchor="end"
+                >
                   {n.name}
                 </text>
                 <text
@@ -228,6 +358,9 @@ function HeatmapView({ data }: { data: GraphData }) {
                   <rect
                     key={`${row.id}-${col.id}`}
                     className="cell"
+                    tabIndex={0}
+                    role="img"
+                    aria-label={text}
                     data-testid={`cell-${row.id}-${col.id}`}
                     x={x + 1}
                     y={y + 1}
@@ -238,6 +371,8 @@ function HeatmapView({ data }: { data: GraphData }) {
                     stroke={isLatest ? LATEST : undefined}
                     strokeWidth={isLatest ? 2.5 : undefined}
                     onMouseEnter={() => setTip({ x: x + CELL / 2, y, text })}
+                    onFocus={() => setTip({ x: x + CELL / 2, y, text })}
+                    onBlur={() => setTip(null)}
                   >
                     <title>{text}</title>
                   </rect>
@@ -246,7 +381,11 @@ function HeatmapView({ data }: { data: GraphData }) {
             )}
           </svg>
           {tip && (
-            <div className="tooltip" style={{ left: tip.x, top: tip.y }} role="tooltip">
+            <div
+              className="tooltip"
+              style={{ left: tip.x, top: tip.y }}
+              role="tooltip"
+            >
               {tip.text}
             </div>
           )}
@@ -261,6 +400,21 @@ export default function VisualizerPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"graph" | "heatmap">("graph");
 
+  const switchTab = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next =
+      event.key === "Home"
+        ? "graph"
+        : event.key === "End"
+          ? "heatmap"
+          : tab === "graph"
+            ? "heatmap"
+            : "graph";
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+
   useEffect(() => {
     api
       .graph()
@@ -269,32 +423,90 @@ export default function VisualizerPage() {
   }, []);
 
   return (
-    <section className="card">
-      <h1>interaction history</h1>
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "graph"} onClick={() => setTab("graph")}>
-          graph
-        </button>
-        <button role="tab" aria-selected={tab === "heatmap"} onClick={() => setTab("heatmap")}>
-          heatmap
-        </button>
+    <section className="connections-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">A little closer, one conversation at a time</p>
+          <h1>Connections</h1>
+          <p className="muted">
+            A living picture of the people who've shared a table.
+          </p>
+          <h2 className="sr-only">Interaction history</h2>
+        </div>
+        <span className="handwritten">Watch your circle grow.</span>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      {!data && !error && <p>loading…</p>}
-      {data && (
-        <>
+      <div className="connections-toolbar">
+        <div className="tabs" role="tablist" aria-label="Connection view">
+          <button
+            id="tab-graph"
+            role="tab"
+            aria-controls="connection-panel"
+            tabIndex={tab === "graph" ? 0 : -1}
+            onKeyDown={switchTab}
+            aria-selected={tab === "graph"}
+            onClick={() => setTab("graph")}
+          >
+            Graph
+          </button>
+          <button
+            id="tab-heatmap"
+            role="tab"
+            aria-controls="connection-panel"
+            tabIndex={tab === "heatmap" ? 0 : -1}
+            onKeyDown={switchTab}
+            aria-selected={tab === "heatmap"}
+            onClick={() => setTab("heatmap")}
+          >
+            Heatmap
+          </button>
+        </div>
+        {data && (
           <p className="muted small">
             {data.nodes.length} people · {data.edges.length} pairs have met
-            {data.latest_round_id !== null && ` · latest round #${data.latest_round_id}`}
+            {data.latest_round_id !== null &&
+              ` · latest round #${data.latest_round_id}`}
           </p>
+        )}
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {!data && !error && <p className="loading-state">Loading…</p>}
+      {data && (
+        <div
+          id="connection-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+        >
           {data.nodes.length === 0 ? (
-            <p className="muted">no people yet. add people on the roster page.</p>
+            <div className="empty-state">
+              <EmptyTable />
+              <p className="muted">
+                No people yet. Add people on the Roster page.
+              </p>
+              <Link to="/" className="text-link">
+                Set your table ↗
+              </Link>
+            </div>
           ) : data.latest_round_id === null && data.edges.length === 0 ? (
-            <p className="muted">no confirmed rounds yet. confirm a round to build interaction history.</p>
+            <div className="empty-state">
+              <EmptyTable />
+              <p className="muted">
+                No confirmed rounds yet. Confirm a round to build interaction
+                history.
+              </p>
+              <Link to="/" className="text-link">
+                Start a conversation ↗
+              </Link>
+            </div>
+          ) : tab === "graph" ? (
+            <GraphView data={data} />
           ) : (
-            tab === "graph" ? <GraphView data={data} /> : <HeatmapView data={data} />
+            <HeatmapView data={data} />
           )}
-        </>
+        </div>
       )}
     </section>
   );

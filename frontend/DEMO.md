@@ -1,4 +1,8 @@
-# KFN 2-minute demo
+# KFN Café redesign: 2-minute demo
+
+Visual source: the selected [Café preview frame](https://www.figma.com/design/huo1P9Zbk6mJM3Ze2WEeDo/?node-id=5-4833).
+The original people, five tabletops, and status-dot SVGs are bundled in `public/assets/cafe/`.
+The three Figma typefaces are self-hosted in `public/fonts/`, with their licenses.
 
 ## Start the frontend
 
@@ -11,6 +15,9 @@ VITE_MOCK=true npm run dev
 ```
 
 Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
+Mock mode uses the existing contract fixtures and keeps confirmed rounds in memory until reload.
+Roster mutations are not persisted and graph data remains fixture-based. Use the real local API
+for the complete persisted-data demo below.
 
 For the live Django API:
 
@@ -23,10 +30,24 @@ This uses `/api` and the Vite proxy in `vite.config.ts`, so Django should be run
 
 ## Click path
 
-1. Open the Databricks App and show the Roster. Confirm there are 16 seeded people.
-2. Mark the demo attendees present, set `k = 3`, and generate a preview.
-3. Confirm the preview. Repeat for two more rounds so the graph has history without repeats.
-4. Open History and show that each round contains named groups.
-5. Open Visualizer and switch between Graph and Heatmap. Point out latest-round highlights.
-6. Return to the Roster, set `k = 2`, and preview or confirm a one-on-one round.
-7. Close: KFN deliberately expands circles, using confirmed meeting history to choose people they have not met.
+1. Open the app. The attendance view shares the selected Café concept's paper, ink, and typography.
+2. Select participants (or All present), choose `3`, and click Preview groups.
+3. Show the illustrated tables: all names and sizes come from the API. Regenerate for another arrangement.
+4. Edit attendance returns to the guest list; changing attendance invalidates the old preview.
+5. Confirm round, then open History to show the saved groups.
+6. Open Connections and switch between Graph and Heatmap. Hover a node/edge/cell for details.
+   Arrow keys switch graph/heatmap tabs; focused heatmap cells also show tooltips.
+7. Return to Roster, choose `2`, and preview a one-on-one round. Larger custom sizes remain supported.
+8. Close: KFN deliberately expands circles, using confirmed meeting history to choose people they have not met.
+
+## Checks
+
+```bash
+npx tsc
+npx vitest run
+npm run build
+```
+
+The visualizer remains lazy-loaded. Motion respects `prefers-reduced-motion`; no UI or animation
+dependency was added. The backend, API client/data contracts, grouping algorithm, and deployment
+configuration are unchanged by the redesign.
