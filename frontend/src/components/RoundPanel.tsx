@@ -2,7 +2,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type Preview } from "../api";
-import { EmptyTable, Gathering } from "./CafeArt";
+import { Gathering, TableSizeIllustration } from "./CafeArt";
 
 const randomSeed = () => Math.floor(Math.random() * 1_000_000_000);
 const K_KEY = "kfn.k";
@@ -228,7 +228,7 @@ export default function RoundPanel({
             )}
             {!preview && (
               <div className="setup-illustration">
-                <EmptyTable />
+                <TableSizeIllustration size={k} />
                 <span className="handwritten">
                   Leave a little room for the unexpected.
                 </span>

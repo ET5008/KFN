@@ -77,6 +77,51 @@ export function Gathering({
   );
 }
 
+/** A capacity illustration, driven by the same k as the group-size controls. */
+export function TableSizeIllustration({ size }: { size: number }) {
+  const seats = Array.from({ length: size }, (_, index) => {
+    if (size === 2)
+      return [
+        [25, 100],
+        [215, 100],
+      ][index];
+    if (size === 3)
+      return [
+        [25, 100],
+        [215, 100],
+        [120, 175],
+      ][index];
+    if (size === 4)
+      return [
+        [25, 100],
+        [215, 100],
+        [120, 25],
+        [120, 175],
+      ][index];
+    const angle = -Math.PI / 2 + (2 * Math.PI * index) / size;
+    return [120 + 95 * Math.cos(angle), 100 + 75 * Math.sin(angle)];
+  });
+
+  return (
+    <div
+      className="table-size-illustration"
+      role="img"
+      aria-label={`${size} people at a table`}
+    >
+      <Tabletop />
+      {seats.map(([x, y], index) => (
+        <span
+          key={index}
+          className="table-size-seat"
+          style={{ left: x - 15, top: y - 19 }}
+        >
+          <InkPerson />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function EmptyTable() {
   return (
     <div className="empty-table" aria-hidden="true">
