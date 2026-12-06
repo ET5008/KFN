@@ -27,3 +27,6 @@ build/
 .local/
 *.sqlite3
 *.sqlite3-*
+
+# Generated code map (tools/codemap/build.py)
+tools/codemap/site/

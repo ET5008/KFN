@@ -71,6 +71,19 @@ deploys `main` automatically once CI passes, so merging to `main` is deploying.
 To change an API shape, edit `contracts/*.json` and the matching types in `frontend/src/api.ts` together; the backend shape tests and the frontend tests
 both read those files.
 
+## Code map
+
+A local, interactive graph of which files import which, plus which files read each contract. It uses
+only the Python stdlib and the Cytoscape copy in `frontend/node_modules`, so run `npm install` in
+`frontend/` first.
+
+```bash
+backend/.venv/Scripts/python tools/codemap/build.py --serve   # http://localhost:8765
+```
+
+Leave out `--serve` to just write `tools/codemap/site/index.html`, which you can open directly. This
+file is gitignored. Add `--migrations` to include Django migrations.
+
 ## Read-only Slack integration
 
 See [SLACK.md](SLACK.md) for hidden-input token configuration, isolated metadata export/replay,
