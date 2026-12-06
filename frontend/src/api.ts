@@ -65,6 +65,8 @@ export interface SlackIdentity {
   id: number;
   user_id: string;
   person_id: number | null;
+  real_name: string;
+  display_name: string;
 }
 
 export interface SlackEncounter {
