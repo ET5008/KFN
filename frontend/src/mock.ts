@@ -65,6 +65,6 @@ export const mock: Api = {
   graph: () => resolve<GraphData>(mockGraph),
   slackStatus: () => resolve(slackStatus),
   slackSync: () => resolve({ queued: true }),
-  mapSlackIdentity: (id, person_id) => resolve({ id, user_id: "UDEMO", person_id }),
+  mapSlackIdentity: (id, person_id) => resolve({ id, user_id: "UDEMO", person_id, real_name: "", display_name: "" }),
   correctSlackEncounter: () => resolve({ updated: true }),
 };

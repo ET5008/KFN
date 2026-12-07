@@ -21,6 +21,10 @@ Windows users can use `getpass.getpass()` in a private Python session to set
 environment; do not use `setx`, paste it into command history, or put it in a Vite variable.
 
 User token scopes for a **public** pictures channel: `channels:read` and `channels:history`.
+Resolving members' actual Slack names also requires `users:read`. Only imported picture-post
+participants are looked up with `users.info`; names are cached for a day. Emails and avatars
+are discarded, and `users:read.email` is not required. Names are presentation labels; mappings
+continue to use stable Slack IDs, including when people share a name or change it.
 For a private pictures channel the user must already have authorized access, with `groups:read`
 and `groups:history`. Public discovery is attempted first so private scopes are not necessary for
 a public channel. KFN never calls join, invite, chat, reaction, file-download, or write methods.
@@ -64,6 +68,18 @@ KFN_SLACK_TEST_MODE=true backend/.venv/bin/python backend/manage.py runserver 12
 Open `http://127.0.0.1:8765/slack`, then Connections. The graph and heatmap share `/api/graph/`
 and refresh every 15 seconds and on window focus. The optimizer uses exactly the same weights.
 Test mappings are deliberately separate from production mappings and must not be copied as guesses.
+
+Refresh cached names from Slack, and replace only the isolated preview's generated `Test <Slack ID>`
+participant labels with actual names:
+
+```bash
+KFN_SLACK_TEST_MODE=true backend/.venv/bin/python backend/manage.py slack_refresh_names --rename-test-participants
+```
+
+The normal worker refreshes cached names in idle time between scans. An existing organizer-chosen
+participant name is never overwritten by that worker. Real name is preferred, then Slack display
+name; unavailable names fall back to the stable ID. Cached Slack names appear in identity review,
+authors and mentions. The test-only renaming command also updates graph, heatmap and roster labels.
 
 ## What counts and how to correct it
 

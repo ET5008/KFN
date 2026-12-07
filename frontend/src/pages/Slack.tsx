@@ -85,6 +85,8 @@ export default function SlackPage() {
     finally { setBusy(false); }
   };
   const names = new Map(people.map((p) => [p.id, p.name]));
+  const slackNames = new Map(data?.identities.map((identity) => [identity.user_id, identity.real_name || identity.display_name || identity.user_id]));
+  const slackName = (userId: string) => slackNames.get(userId) ?? userId;
   return <section className="slack-page">
     <div className="page-heading"><div><p className="eyebrow">Pictures, remembered</p><h1>Slack connections</h1>
       <p className="muted">A shared moment brings your circle a little closer.</p></div><span className="handwritten">One picture, one encounter.</span></div>
@@ -104,10 +106,10 @@ export default function SlackPage() {
       {!data.enabled && !data.test_mode && <p className="muted">Synchronization is disabled until the historical test dataset has been reviewed.</p>}
       {data.error && <p role="alert" className="error">Synchronization needs attention: {data.error}</p>}
       <h2>Slack identities</h2>
-      <p className="muted">{data.identities.filter((i) => i.person_id === null).length} unmatched · choose existing participants using their stable Slack IDs.</p>
+      <p className="muted">{data.identities.filter((i) => i.person_id === null).length} unmatched · match Slack members to existing participants.</p>
       <label><input type="checkbox" checked={showMapped} onChange={(e) => setShowMapped(e.target.checked)} /> Show mapped identities</label>
-      <div className="slack-identities">{data.identities.filter((identity) => showMapped || identity.person_id === null).map((identity) => <label key={identity.id}>{identity.user_id}
-        <select aria-label={`KFN participant for ${identity.user_id}`} value={identity.person_id ?? ""} disabled={busy}
+      <div className="slack-identities">{data.identities.filter((identity) => showMapped || identity.person_id === null).map((identity) => <label key={identity.id} title={identity.user_id}>{slackName(identity.user_id)}
+        <select aria-label={`KFN participant for ${slackName(identity.user_id)}`} value={identity.person_id ?? ""} disabled={busy}
           onChange={(e) => void act(() => api.mapSlackIdentity(identity.id, e.target.value ? Number(e.target.value) : null), "Identity mapping saved.")}>
           <option value="">Unmatched</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.active ? "" : " (inactive)"}</option>)}
         </select></label>)}</div>
@@ -116,8 +118,8 @@ export default function SlackPage() {
       <ol className="slack-encounters">{data.encounters.map((post) => <li key={post.id}>
         <p><time dateTime={new Date(Number(post.ts) * 1000).toISOString()}>{new Date(Number(post.ts) * 1000).toLocaleString()}</time> · {post.image_count} images</p>
         <p>{post.participants.map((id) => names.get(id) ?? `Participant ${id}`).join(", ") || "Awaiting identity mapping"}</p>
-        <p className="muted small">Author {post.author_id} · mentions {post.mentioned_ids.join(", ") || "none"} · {post.counted_pairs.length} pair increments</p>
-        {post.unmatched_ids.length > 0 && <p className="muted small">Unmatched: {post.unmatched_ids.join(", ")}</p>}
+        <p className="muted small">Author {slackName(post.author_id)} · mentions {post.mentioned_ids.map(slackName).join(", ") || "none"} · {post.counted_pairs.length} pair increments</p>
+        {post.unmatched_ids.length > 0 && <p className="muted small">Unmatched: {post.unmatched_ids.map(slackName).join(", ")}</p>}
         {post.needs_review && <p>Review possible rounds: {post.candidate_round_ids.map((id) => `#${id}`).join(", ") || "linked round unavailable"}</p>}
         {post.unavailable && <p className="muted">No longer visible or no longer contains an image · not counted</p>}
         {post.excluded && <p className="muted">Excluded by organizer</p>}

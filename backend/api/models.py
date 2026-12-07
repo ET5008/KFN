@@ -54,6 +54,10 @@ class GroupMember(models.Model):
 class SlackIdentity(models.Model):
     workspace_id = models.CharField(max_length=32)
     user_id = models.CharField(max_length=32)
+    real_name = models.CharField(max_length=255, blank=True)
+    display_name = models.CharField(max_length=255, blank=True)
+    name_checked_at = models.DateTimeField(null=True, blank=True)
+    name_error = models.CharField(max_length=80, blank=True)
     # Intentionally no name/email matching: an organizer explicitly maps stable IDs.
     person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL)
 

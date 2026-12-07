@@ -27,9 +27,16 @@ def state():
 def task():
     saved = state()
     deadlines = [d for d in (saved.next_run, saved.retry_after) if d]
+    cutoff = timezone.now() - timedelta(days=1)
+    known = SlackIdentity.objects.filter(workspace_id=WORKSPACE)
+    profiles = known.filter(name_checked_at__isnull=True) | known.filter(name_checked_at__lt=cutoff)
+    profile_user = None
+    if not known.filter(name_error="missing_scope", name_checked_at__gte=cutoff).exists():
+        profile_user = profiles.order_by("name_checked_at", "user_id").values_list("user_id", flat=True).first()
     poll_due = bool(saved.progress and not saved.poll_progress and saved.last_poll and timezone.now() >= saved.last_poll + timedelta(seconds=60))
     return {"revision": saved.revision, "channel_id": saved.channel_id, "progress": saved.poll_progress or saved.progress,
             "poll_due": poll_due,
+            "profile_user_id": profile_user,
             "next_run": max(deadlines).isoformat() if deadlines else None,
             "last_sync": saved.last_sync.isoformat() if saved.last_sync else None, "error": saved.error,
             "enabled": settings.SLACK_SYNC_ENABLED}
@@ -91,6 +98,25 @@ def apply(revision, action, data):
         saved.next_run = None
         saved.retry_after = None
         saved.error = ""
+    elif action == "profile":
+        identity = SlackIdentity.objects.filter(workspace_id=WORKSPACE, user_id=data.get("user_id")).first()
+        if identity is None:
+            raise ValueError("Only identities imported from pictures may be enriched")
+        allowed = {"user_id", "real_name", "display_name", "error"}
+        if set(data) - allowed:
+            raise ValueError("Only profile names are accepted")
+        error = data.get("error", "")
+        if error not in ("", "missing_scope", "user_not_found", "profile_unavailable"):
+            raise ValueError("Invalid profile error")
+        if not error:
+            for field in ("real_name", "display_name"):
+                value = data.get(field, "")
+                if not isinstance(value, str) or len(value) > 255:
+                    raise ValueError("Invalid profile name")
+                setattr(identity, field, value.strip())
+        identity.name_error = error
+        identity.name_checked_at = now
+        identity.save()
     elif action == "page":
         polling = bool(saved.poll_progress)
         progress = (saved.poll_progress or saved.progress).copy()

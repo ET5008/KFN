@@ -27,6 +27,19 @@ function stub() {
 }
 
 describe("Slack integration", () => {
+  it("shows cached Slack real names for authors, mentions and identity mapping", async () => {
+    const named = { ...status, identities: [
+      { id: 1, user_id: "UAAA", person_id: null, real_name: "Ada Example", display_name: "Ada" },
+      { id: 2, user_id: "UBBB", person_id: null, real_name: "", display_name: "Ben Example" },
+    ] };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(
+      input.toString().includes("/slack/?") ? named : input.toString().endsWith("/people/") ? people : rounds,
+    ))));
+    render(<SlackPage />);
+    expect(await screen.findByRole("combobox", { name: "KFN participant for Ada Example" })).toBeInTheDocument();
+    expect(screen.getByText(/Author Ada Example · mentions Ben Example/)).toBeInTheDocument();
+    expect(screen.queryByText(/Author UAAA/)).not.toBeInTheDocument();
+  });
   it("shows read-only status, unmatched identities, and queues manual synchronization", async () => {
     const fetcher = stub(); render(<SlackPage />);
     expect(await screen.findByText("#pictures · CPICTURES")).toBeInTheDocument();
