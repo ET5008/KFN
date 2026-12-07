@@ -9,8 +9,8 @@ from api.slack_client import SlackClient
 from api.slack_worker import RemoteTransport, run
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--url", required=True, help="HTTPS Databricks App origin")
-parser.add_argument("--profile", default="kfn", help="Databricks unified-auth profile")
+parser.add_argument("--url", required=True, help="HTTPS origin of the deployed app, e.g. https://kfn.onrender.com")
 parser.add_argument("--once", action="store_true")
 args = parser.parse_args()
-run(RemoteTransport(args.url, os.environ.get("KFN_SLACK_WORKER_KEY", ""), profile=args.profile), SlackClient(), once=args.once)
+# Reads KFN_SLACK_WORKER_KEY and KFN_ACCESS_PASSWORD from the environment.
+run(RemoteTransport(args.url, os.environ.get("KFN_SLACK_WORKER_KEY", "")), SlackClient(), once=args.once)

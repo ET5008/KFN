@@ -2,13 +2,13 @@
 
 Written 2026-12-05 for the first build. Builds on pair-y v1 ([github.com/ET5008/pair-y](https://github.com/ET5008/pair-y)).
 
-**One line:** KFN is k-nearest-neighbors turned around. Each round it splits a group into small groups of size k made of the people who know each other *least*, and it runs on Databricks.
+**One line:** KFN is k-nearest-neighbors turned around. Each round it splits a group into small groups of size k made of the people who know each other *least*. It runs on Render with a Supabase Postgres database (§4; it ran on Databricks until Dec 5, 2026).
 
 **Changes from v1, decided by Ethan on Dec 5:**
 - The product is renamed KFN.
 - The main feature is groups of size k. Pairs are just k = 2.
 - Nobody sits out. If the headcount doesn't divide by k, the leftover people form their own smaller group. If exactly one person is left over, they join an existing group.
-- The whole app runs on Databricks Free Edition.
+- The whole app runs on Databricks Free Edition. *(Superseded Dec 5, 2026: Render + Supabase, see §4.)*
 
 **MVP only (Ethan, Dec 5):** roster, choose k, preview / regenerate / confirm groups, history, graph and heatmap, all running on Databricks. Nothing else.
 
@@ -18,7 +18,7 @@ Written 2026-12-05 for the first build. Builds on pair-y v1 ([github.com/ET5008/
 1. **Valid groups.** For every n from 1 to 60 and k from 2 to 6, the group sizes follow the rule in section 3 and everyone present is in exactly one group.
 2. **Close to the best answer.** For n = 3 to 9 and k = 2 to 4, on 200 random histories, the solver's cost equals the brute-force best on at least 95% of cases.
 3. **Spreads people out.** With 16 people and k = 3, nobody shares a group twice during the first 3 rounds [inferred to be feasible: 3 rounds use 54 of the 120 possible pairs].
-4. **Runs on Databricks.** Deployed as a Databricks App on Free Edition: add people, preview, confirm, redeploy the App, and the data is still there.
+4. **Survives a redeploy.** Deployed (originally as a Databricks App, now on Render + Supabase): add people, preview, confirm, redeploy, and the data is still there.
 5. **Fast.** A preview for 50 people with k = 4 returns in under 2 seconds.
 
 ---
@@ -37,7 +37,7 @@ Written 2026-12-05 for the first build. Builds on pair-y v1 ([github.com/ET5008/
 - Grouping for any k ≥ 2, following the size rule
 - A k selector on the round page; group cards in place of pair cards; preview, regenerate, confirm
 - History, graph and heatmap updated for groups (two people "met" if they shared a group)
-- The whole app on Databricks: one App runs Django and serves the built React app, and data is stored in Lakebase (Postgres)
+- The whole app as one web service: Django serves the built React app, and data is stored in Postgres (Supabase; originally Lakebase on Databricks)
 - `seed_demo` updated for groups
 
 **Later:** fair rotation of who lands in the odd-sized group, stats line, drift detection from calendars, reason sentences, calendar invites, a Delta copy of history with a notebook chart, keeping v1 data (the MVP starts from a fresh database).
@@ -78,20 +78,23 @@ group_round(present_ids, history, k: int, seed: int | None = None, restarts: int
 # history: iterable of {"groups": [[ids]]}  or a precomputed w Counter
 ```
 
-## 4. Running on Databricks (Free Edition)
+## 4. Running in production (Render + Supabase)
 
-What the docs say (read Dec 5):
-- Free Edition allows "Up to 3 Databricks Apps per account", which "run for up to 24 hours after being started, updated, or redeployed", then stop. It also gives "One Lakebase project per account, with scale-to-zero compute" and "One SQL warehouse, limited to a 2X-Small cluster size". Outbound internet is "restricted to a limited set of trusted domains." ([Free Edition limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations))
-- Apps are written in Python or Node.js ([Databricks Apps](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/)).
-- Apps reach Lakebase with OAuth tokens that "expire after one hour". The tutorial makes a new token for each new connection with `databricks-sdk` ≥ 0.81.0 `generate_database_credential()`, and sets `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPORT`, `PGSSLMODE` in `app.yaml` ([Lakebase + Apps tutorial](https://docs.databricks.com/aws/en/oltp/projects/tutorial-databricks-apps-autoscaling)).
+**Update, Dec 5, 2026:** production moved off Databricks. The first build ran as a Databricks App with
+Lakebase. Lakebase needed a custom database backend that fetched a fresh OAuth token for every connection,
+and the App stopped after 24 hours on Free Edition. That code is gone; git history keeps it.
 
-**Plan:**
-- **One App** runs Django under gunicorn. Django also serves the built React files from `frontend/dist`, so the frontend and API share an origin and CORS goes away. [VERIFY: `app.yaml` `command` can start gunicorn, and the port to bind to, by deploying a hello-world app in the first 30 minutes.]
-- **Lakebase is the database.** It's Postgres, so the Django ORM, migrations and v1 models carry over. This replaces my earlier FastAPI idea, which would have meant rewriting the ORM layer.
-- **Token handling:** a small custom Django database backend (subclassing the PostgreSQL backend) sets the password to a fresh token in `get_connection_params()`. Set `CONN_MAX_AGE` to at most 30 minutes so no connection outlives its token.
-- **Local development** keeps SQLite (no `DATABASE_URL`), so development and tests never need Databricks.
-- **Backup:** v1's `render.yaml` still deploys to Render if Databricks deployment fails at the gate.
-- **The 24-hour stop:** redeploy the App on the morning of the demo, or it may be stopped on stage.
+- **One Render web service** runs Django under gunicorn (`deploy/start.sh`, `render.yaml`). Django also
+  serves the built React files from `frontend/dist`, so the frontend and API share an origin and need no CORS.
+- **Supabase is the database.** It's plain Postgres reached through `DATABASE_URL`: use the session pooler
+  with `sslmode=require` (see `.env.example`). The Django ORM and migrations are unchanged, and the service
+  runs `migrate` at start.
+- **Access:** members still need no logins, but the public URL is behind one shared password
+  (`KFN_ACCESS_PASSWORD`, HTTP Basic, `config/access.py`). Previously the Databricks login did this job.
+- **Local development** keeps SQLite (no `DATABASE_URL`), so development and tests need no cloud services.
+  CI also runs the backend tests on Postgres 15.
+- **Deploys:** Render deploys `main` after CI passes. Free plans: the service sleeps after 15 minutes idle,
+  so open it a minute before a demo; Supabase pauses a free project after a week without activity.
 
 ## 5. Data model and API
 
@@ -109,7 +112,7 @@ What the docs say (read Dec 5):
 ## 6. Demo (2 minutes)
 
 1. "KNN finds your nearest neighbors. KFN finds your furthest."
-2. Open the App on Databricks with 16 seeded people. Set k = 3. Preview: groups of 3, 3, 3, 3, 4.
+2. Open the app with 16 seeded people. Set k = 3. Preview: groups of 3, 3, 3, 3, 4.
 3. Confirm 3 rounds. The graph fills in with no repeated edges.
 4. Change k to 2 for a one-on-one round: same tool, same history.
 5. Close on why it matters: people meet those outside their usual circle without anyone planning it.
@@ -118,9 +121,8 @@ What the docs say (read Dec 5):
 
 | Risk | Mitigation |
 | --- | --- |
-| Django won't start as a Databricks App | Render backup (see `databricks/README.md`) |
-| Lakebase tokens expire mid-demo | New token per connection; `CONN_MAX_AGE` ≤ 30 min; redeploy before the demo |
-| App stopped by the 24-hour limit | Redeploy the morning of the demo |
+| Free Render service asleep at demo time | Open the app a minute before; it wakes on the first request |
+| Supabase free project paused after a week idle | Restore it in the Supabase dashboard before the demo |
 | Local search misses the best grouping | Brute-force tests; more restarts; it's labeled as near-optimal, not optimal |
 
 ## 8. Read-only Slack extension (requested after MVP)

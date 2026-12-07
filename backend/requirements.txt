@@ -1,8 +1,7 @@
-# Runtime dependencies: installed by the Databricks App from the bundle root.
+# Runtime dependencies: installed by Render at build time (render.yaml).
 # Test tools are in requirements-dev.txt.
 Django>=5.1,<6
 djangorestframework>=3.15,<4
 dj-database-url>=2.2,<3
 gunicorn>=23,<24
 psycopg[binary]>=3.2,<4
-databricks-sdk>=0.81.0,<1

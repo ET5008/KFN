@@ -253,7 +253,7 @@ def test_external_worker_transports_metadata_to_authenticated_backend(mapped, se
         assert result.status_code == 200
         return io.BytesIO(result.content)
     opener = Mock(); opener.open.side_effect = dispatch
-    transport = RemoteTransport("https://example.databricksapps.com", "k"*40, opener=opener)
+    transport = RemoteTransport("https://example.onrender.com", "k"*40, opener=opener)
     transport.config = Mock(); transport.config.authenticate.return_value = {"Authorization": "Bearer gateway-test"}
     client = Mock(); client.channel_id = None
     def handshake():
@@ -431,7 +431,19 @@ def test_replay_refuses_non_test_database_and_no_real_data_in_git(db):
         call_command("slack_export")
 
 
-@pytest.mark.parametrize("url", ["http://app.databricksapps.com", "https://evil.invalid", "https://app.databricksapps.com@evil.invalid", "https://app.databricksapps.com/?secret=x"])
+@pytest.mark.parametrize("url", ["http://app.onrender.com", "https://evil.invalid", "https://app.onrender.com@evil.invalid", "https://app.onrender.com/?secret=x"])
 def test_external_worker_requires_exact_authenticated_https_app_origin(url):
     with pytest.raises(ValueError):
         RemoteTransport(url, "k"*40)
+
+
+def test_external_worker_accepts_a_custom_host_only_when_it_is_the_configured_one(monkeypatch):
+    monkeypatch.delenv("KFN_PUBLIC_HOST", raising=False)
+    with pytest.raises(ValueError):
+        RemoteTransport("https://kfn.example.org", "k"*40)
+    monkeypatch.setenv("KFN_PUBLIC_HOST", "kfn.example.org")
+    RemoteTransport("https://kfn.example.org", "k"*40)
+    with pytest.raises(ValueError):
+        RemoteTransport("https://evil.kfn.example.org", "k"*40)
+    with pytest.raises(ValueError):
+        RemoteTransport("http://kfn.example.org", "k"*40)

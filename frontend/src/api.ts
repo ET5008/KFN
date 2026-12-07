@@ -6,7 +6,7 @@
 // builds don't include it or the example data.
 //
 // VITE_API_BASE_URL overrides the API base (default "/api": Vite proxies it in dev, and on
-// Databricks Django serves the frontend from the same origin).
+// production Django serves the frontend from the same origin).
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/$/, "");
 const MOCK = import.meta.env.VITE_MOCK === "true";
