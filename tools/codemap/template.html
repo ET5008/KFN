@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KFN code map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f7f6f3; --panel:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e5e3de; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  body { display:grid; grid-template-rows:auto 1fr; grid-template-columns:1fr 320px; height:100vh; }
+  header { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  #stats { color:var(--muted); }
+  header input[type=search] { padding:5px 8px; border:1px solid var(--line); border-radius:6px; width:220px; }
+  header label { color:var(--muted); user-select:none; }
+  header button { padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); cursor:pointer; }
+  #cy { min-height:0; }
+  aside { background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:14px 16px; }
+  aside h2 { font-size:15px; margin:0 0 4px; word-break:break-all; }
+  aside h3 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:16px 0 6px; }
+  aside ul { margin:0; padding-left:18px; }
+  aside li { margin:2px 0; }
+  aside a { color:inherit; cursor:pointer; text-decoration:underline dotted; }
+  .muted { color:var(--muted); }
+  .legend { display:grid; grid-template-columns:auto 1fr; gap:4px 8px; align-items:center; }
+  .sw { width:12px; height:12px; border-radius:50%; }
+  code { font:12px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KFN code map</h1>
+  <span id="stats"></span>
+  <input id="q" type="search" placeholder="Filter by path…">
+  <label><input type="checkbox" id="hideTests"> hide tests</label>
+  <label><input type="checkbox" id="hideDocs"> hide docs</label>
+  <label><input type="checkbox" id="hideContracts"> hide contracts</label>
+  <button id="relayout">Re-layout</button>
+</header>
+<div id="cy"></div>
+<aside id="side"></aside>
+
+<script>/*__CYTOSCAPE__*/</script>
+<script>
+const DATA = "__DATA__";
+
+const COLORS = {
+  "grouping": "#2f6f4f", "grouping tests": "#8fc1a6",
+  "api": "#3b5ba5", "api tests": "#9db1e0", "config": "#6a4c93",
+  "frontend": "#c2571a", "frontend pages": "#e07b39", "frontend components": "#e8a55c", "frontend tests": "#f2cfa5",
+  "contracts": "#b5304a", "scripts": "#5b6770", "deploy": "#8a7a2b", "docs": "#a8a29e",
+};
+
+const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
+const out = {}, inc = {};
+for (const e of DATA.edges) {
+  (out[e.source] ??= []).push(e);
+  (inc[e.target] ??= []).push(e);
+}
+
+const groups = [...new Set(DATA.nodes.map(n => n.group))];
+const elements = [
+  ...groups.map(g => ({ data: { id: "group:" + g, label: g }, classes: "group" })),
+  ...DATA.nodes.map(n => ({ data: { ...n, parent: "group:" + n.group, color: COLORS[n.area] || "#999",
+                                     size: 14 + Math.sqrt(n.lines) * 2 } })),
+  ...DATA.edges.map((e, i) => ({ data: { id: "e" + i, ...e }, classes: e.kind })),
+];
+
+const cy = cytoscape({
+  container: document.getElementById("cy"),
+  elements,
+  wheelSensitivity: 0.25,
+  style: [
+    { selector: "node", style: {
+        "background-color": "data(color)", width: "data(size)", height: "data(size)",
+        label: "data(label)", "font-size": 9, color: "#333", "text-valign": "bottom", "text-margin-y": 3,
+    }},
+    { selector: "node.group", style: {
+        "background-color": "#efede8", "background-opacity": .6, "border-width": 1, "border-color": "#d6d3cc",
+        shape: "round-rectangle", label: "data(label)", "font-size": 11, color: "#6b7280",
+        "text-valign": "top", "text-halign": "center", "text-margin-y": -4, padding: 14,
+    }},
+    { selector: "edge", style: {
+        width: 1, "line-color": "#b8b4ac", "target-arrow-color": "#b8b4ac",
+        "target-arrow-shape": "triangle", "arrow-scale": .7, "curve-style": "bezier",
+    }},
+    { selector: "edge.contract", style: { "line-style": "dashed", "line-color": "#e3a7b3", "target-arrow-color": "#e3a7b3" } },
+    { selector: ".faded", style: { opacity: .12 } },
+    { selector: "node.hit", style: { "border-width": 3, "border-color": "#111" } },
+    { selector: "edge.hot", style: { width: 2, "line-color": "#111", "target-arrow-color": "#111", "z-index": 9 } },
+    { selector: "edge.hot.contract", style: { "line-color": "#b5304a", "target-arrow-color": "#b5304a" } },
+  ],
+});
+
+function layout() {
+  cy.elements(":visible").layout({ name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 70,
+                                    nestingFactor: 0.9, gravity: 0.4, padding: 30, randomize: true }).run();
+}
+layout();
+
+// ---- stats + legend
+function updateStats() {
+  const vis = cy.nodes(":visible").not(".group");
+  const lines = vis.reduce((s, n) => s + n.data("lines"), 0);
+  document.getElementById("stats").textContent =
+    `${vis.length} files · ${lines.toLocaleString()} lines · ${cy.edges(":visible").length} edges`;
+}
+function legend() {
+  const used = new Set(DATA.nodes.map(n => n.area));
+  return `<h3>Legend</h3><div class="legend">` +
+    Object.entries(COLORS).filter(([a]) => used.has(a))
+      .map(([a, c]) => `<span class="sw" style="background:${c}"></span><span>${a}</span>`).join("") +
+    `</div><p class="muted">Solid arrow: imports. Dashed: refers to a contract. Size grows with line count.</p>
+     <p class="muted">Click a file to see what it imports and what imports it.</p>`;
+}
+
+// ---- side panel
+const side = document.getElementById("side");
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const link = id => `<li><a data-go="${esc(id)}">${esc(id)}</a></li>`;
+function showFile(id) {
+  const n = byId[id];
+  const imports = (out[id] || []).map(e => e.target);
+  const usedBy = (inc[id] || []).map(e => e.source);
+  side.innerHTML = `
+    <h2>${esc(n.id)}</h2>
+    <div class="muted"><span class="sw" style="display:inline-block;background:${COLORS[n.area]}"></span>
+      ${esc(n.area)} · ${n.lines} lines</div>
+    <h3>Imports / refers to (${imports.length})</h3>${imports.length ? `<ul>${imports.map(link).join("")}</ul>` : `<div class="muted">none</div>`}
+    <h3>Used by (${usedBy.length})</h3>${usedBy.length ? `<ul>${usedBy.map(link).join("")}</ul>` : `<div class="muted">none</div>`}
+    ${n.symbols.length ? `<h3>Top-level definitions (${n.symbols.length})</h3><ul>${n.symbols.map(s => `<li><code>${esc(s)}</code></li>`).join("")}</ul>` : ""}
+    <p><a data-clear>Clear selection</a></p>`;
+}
+function showOverview() { side.innerHTML = `<h2>Overview</h2>` + legend(); }
+side.addEventListener("click", ev => {
+  const go = ev.target.closest("[data-go]");
+  if (go) select(go.dataset.go);
+  if (ev.target.closest("[data-clear]")) clear();
+});
+
+function clear() {
+  cy.elements().removeClass("faded hit hot");
+  showOverview();
+}
+function select(id) {
+  const node = cy.getElementById(id);
+  if (!node.length) return;
+  const hood = node.closedNeighborhood();
+  cy.elements().removeClass("hit hot").addClass("faded");
+  hood.removeClass("faded");
+  hood.nodes().ancestors().removeClass("faded");
+  node.addClass("hit");
+  node.connectedEdges().addClass("hot");
+  showFile(id);
+  if (node.visible()) cy.animate({ center: { eles: node }, duration: 250 });
+}
+cy.on("tap", "node", ev => { if (!ev.target.hasClass("group")) select(ev.target.id()); });
+cy.on("tap", ev => { if (ev.target === cy) clear(); });
+
+// ---- filters
+const q = document.getElementById("q");
+const boxes = ["hideTests", "hideDocs", "hideContracts"].map(id => document.getElementById(id));
+function applyFilters() {
+  const term = q.value.trim().toLowerCase();
+  const [tests, docs, contracts] = boxes.map(b => b.checked);
+  cy.batch(() => {
+    cy.nodes().not(".group").forEach(n => {
+      const a = n.data("area");
+      const hide = (tests && a.endsWith("tests")) || (docs && a === "docs") || (contracts && a === "contracts")
+                || (term && !n.id().toLowerCase().includes(term));
+      n.style("display", hide ? "none" : "element");
+    });
+    cy.nodes(".group").forEach(g => g.style("display", g.children().filter(c => c.style("display") !== "none").length ? "element" : "none"));
+  });
+  updateStats();
+}
+q.addEventListener("input", applyFilters);
+boxes.forEach(b => b.addEventListener("change", () => { applyFilters(); layout(); }));
+document.getElementById("relayout").addEventListener("click", layout);
+
+showOverview();
+updateStats();
+</script>
+</body>
+</html>
