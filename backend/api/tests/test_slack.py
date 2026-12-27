@@ -3,6 +3,7 @@ from datetime import timedelta
 import io
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 from urllib.error import HTTPError
 
@@ -391,8 +392,10 @@ def test_recent_posts_are_polled_while_a_long_historical_scan_is_in_progress(map
     assert set(w_from_db().values()) == {2}
 
 
-def test_metadata_replay_is_idempotent_and_rejects_wrong_channel(db, settings, tmp_path):
+def test_metadata_replay_is_idempotent_and_rejects_wrong_channel(db, settings, tmp_path, monkeypatch):
     settings.SLACK_TEST_MODE = True
+    # The command only runs on SQLite. Present it as SQLite so CI's Postgres leg checks the replay too.
+    monkeypatch.setattr("api.management.commands.slack_load_dataset.connection", SimpleNamespace(vendor="sqlite"))
     dataset = {"schema_version": 1, "workspace_id": WORKSPACE, "channel_id": CHANNEL, "channel_name": "pictures", "posts": [normalize_message(raw())]}
     path = tmp_path / "metadata.json"; path.write_text(json.dumps(dataset))
     call_command("slack_load_dataset", str(path)); call_command("slack_load_dataset", str(path))
@@ -401,6 +404,13 @@ def test_metadata_replay_is_idempotent_and_rejects_wrong_channel(db, settings, t
     dataset["channel_name"] = "other"; path.write_text(json.dumps(dataset))
     with pytest.raises(CommandError):
         call_command("slack_load_dataset", str(path))
+
+
+def test_metadata_replay_refuses_postgres_even_in_test_mode(db, settings, tmp_path, monkeypatch):
+    settings.SLACK_TEST_MODE = True
+    monkeypatch.setattr("api.management.commands.slack_load_dataset.connection", SimpleNamespace(vendor="postgresql"))
+    with pytest.raises(CommandError, match="permitted only"):
+        call_command("slack_load_dataset", str(tmp_path / "unused.json"))
 
 
 def test_worker_rejects_raw_private_urls_and_rolls_back_the_entire_page(mapped):
