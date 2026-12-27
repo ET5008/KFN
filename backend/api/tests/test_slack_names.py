@@ -1,6 +1,7 @@
 import io
 import json
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -81,6 +82,8 @@ def test_missing_name_scope_is_nonfatal_and_preserves_cached_names(db, settings)
 
 def test_test_preview_renaming_changes_only_generated_labels(db, settings, monkeypatch):
     settings.SLACK_TEST_MODE = True
+    # The command only runs on SQLite. Present it as SQLite so CI's Postgres leg checks the renaming too.
+    monkeypatch.setattr("api.management.commands.slack_refresh_names.connection", SimpleNamespace(vendor="sqlite"))
     generated = Person.objects.create(name="Test UAAA")
     custom = Person.objects.create(name="Organizer chosen name")
     SlackIdentity.objects.create(workspace_id=WORKSPACE, user_id="UAAA", person=generated)
